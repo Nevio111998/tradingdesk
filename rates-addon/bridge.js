@@ -1,4 +1,4 @@
-document.documentElement.dataset.ratesAddon = '1';
+document.documentElement.dataset.ratesAddon = 'json-2';
 document.addEventListener('tradingdesk-read-rates', async () => {
   let data;
   try {
