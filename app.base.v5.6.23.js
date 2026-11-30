@@ -381,17 +381,27 @@ function pricingMeeting(row,horizon){
  return meeting;
 }
 function weeklyCurveImport(row,horizon){
- if(!Array.isArray(row.curve))return null;
- const meeting=pricingMeeting(row,horizon);
- const point=row.curve.find(p=>p && p.date===meeting && validYieldDate(p.date) &&
-  Number.isFinite(p.live) && Number.isFinite(p.past));
- return point?{...point,delta:Number((point.live-point.past).toFixed(1)),horizon}:null;
+ const date=pricingMeeting(row,horizon),live=row.implied?.[date];
+ if(!Number.isFinite(live))return null;
+ const history=state.settings.pricingImports?.[row.code]||{};
+ const target=shiftYieldDate(row.day,-7);
+ for(const day of Object.keys(history).sort().reverse()){
+  if(day>target || day<shiftYieldDate(target,-3))continue;
+  const old=history[day].path?.[date];
+  if(Number.isFinite(old)){
+   const delta=Number(((live-old)*100).toFixed(1));
+   const current=row.meetings.includes(date)?row.implied[date]:null;
+   return {date,horizon,delta,day,live:current,past:old};
+  }
+ }
+ return null;
 }
 const pricingWindows=[['next','Nächste Sitzung'],['quarter','3 Monate'],['year','12 Monate']];
 function storePricingImport(row,horizon){
  const history=state.settings.pricingImports??={};
  const days=history[row.code]??={};
  const snapshot=days[row.day]??={};
+ if(row.implied)snapshot.path=row.implied;
  if(Number.isFinite(row.rate))snapshot.rate=row.rate;
  for(const [key] of pricingWindows){
   if(!Number.isFinite(row[key]))continue;
@@ -410,6 +420,7 @@ function pricingImportsFrom(...sources){
  for(const source of sources)for(const c of C){
   for(const [day,snapshot] of Object.entries(source?.[c]||{})){
    if(!validYieldDate(day))continue;
+   if(snapshot?.path){const days=history[c]??={};(days[day]??={}).path=Object.fromEntries(Object.entries(snapshot.path).filter(([d,v])=>validYieldDate(d)&&Number.isFinite(v)));}
    if(Number.isFinite(snapshot?.rate)){const days=history[c]??={};(days[day]??={}).rate=snapshot.rate;}
    for(const [key] of [...pricingWindows,['selected']]){
     const p=snapshot?.[key];
@@ -469,18 +480,18 @@ function pricingImportTable(m,c){
 
 }
 function readRatesFor(doc){
- if(!document.documentElement.dataset.ratesAddon){
-  modal('Rates importieren','<p>Installiere die Tradingdesk-Erweiterung für Edge oder Chrome und lade diese Seite neu.</p><a href="./rates-addon.zip" download>Erweiterung herunterladen</a>');
+ if(document.documentElement.dataset.ratesAddon!=='json-2'){
+  modal('Rates importieren','<p>Installiere die Tradingdesk-Erweiterung 2.0 und hinterlege den Cookie im Add-on für Edge oder Chrome und lade diese Seite neu.</p><a href="./rates-addon.zip" download>Erweiterung herunterladen</a>');
   return;
  }
- modal('Rates importieren','<p id="rates-reading">Bankseiten werden nacheinander geöffnet. Bitte die Tabs bis zur Vorschau laden lassen …</p>');
+ modal('Rates importieren','<p id="rates-reading">Zinspfade werden von RateProbability geladen …</p>');
  const marker=$('#rates-reading');
  const receive=e=>{
   clearTimeout(timer);
   if(current()?.id!==doc.id || !marker.isConnected)return;
   let data;
   try{data=JSON.parse(e.detail)}catch{data={}}
-  if(!Array.isArray(data?.rows)){modal('Rates importieren','<p>Abruf fehlgeschlagen. Bitte erneut versuchen.</p>');return}
+  if(!Array.isArray(data?.rows)){modal('Rates importieren','<p>'+esc(data?.error||'Abruf fehlgeschlagen.')+'</p>');return}
   const valid=[];
   const lines=data.rows.map(row=>{
    if(!row || !C.includes(row.code))return '';
@@ -490,7 +501,7 @@ function readRatesFor(doc){
    const horizon=d?.pricingChangeHorizon??'12M';
    row.week=weeklyCurveImport(row,horizon);
    const week=row.week;
-   const comparison=week?horizon+' · '+dateFmt(week.date)+' · '+week.live+' − ('+week.past+') = '+week.delta+' bp':'Keine Übernahme ('+(horizon||'Horizont offen')+')';
+   const comparison=week?horizon+' · '+dateFmt(week.date)+' · '+week.delta+' bp seit '+dateFmt(week.day):'Keine Übernahme ('+(horizon||'Horizont offen')+')';
    valid.push(row);
    return '<tr>'+[row.code,dateFmt(row.day),dateFmt(row.meeting),row.rate,row.next,row.quarter,row.year??'–',[row.hike,row.hold,row.cut].join(' / ')+' ('+row.step+' bp)',comparison].map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
   }).join('');
@@ -512,11 +523,12 @@ async function saveRatesPreview(doc){
   const d=currencyData(doc,r.code),currency=history[r.code]??={},series=currency[r.meeting]??={};
   if(r.week && r.week.horizon===(d.pricingChangeHorizon??'12M')){
    const w=r.week;
-   Object.assign(d,{pricingChange:String(w.delta),pricingChangeAsOf:r.day,pricingChangeHistoricalAsOf:'',
+   Object.assign(d,{pricingChange:String(w.delta),pricingChangeAsOf:r.day,pricingChangeHistoricalAsOf:w.day,
     pricingChangeUnit:'bp',pricingChangeMethod:'OIS',pricingChangeInstrument:'RateProbability · Implied Rate Path',
-    pricingChangeSource:source,pricingChangeRefPeriod:w.horizon+' · Current − 1w ago (Δ vs Today)',
-    pricingChangeMeeting:w.date,pricingChangeCurrentBp:w.live,pricingChangePreviousBp:w.past});
+    pricingChangeSource:source,pricingChangeRefPeriod:w.horizon+' · gleicher Sitzungstermin (lokaler JSON-Vergleich)',
+    pricingChangeMeeting:w.date,pricingChangeCurrentBp:(w.live-r.rate)*100,pricingChangePreviousBp:(w.past-r.rate)*100});
   }
+  if(!r.week && d.pricingChangeSource===source){d.pricingChange='';d.pricingChangeAsOf='';delete d.pricingChangeCurrentBp;delete d.pricingChangePreviousBp;}
   if(r.day===localDate() && qualityPresent(d.real))storeRealObservation(r.code,r.day,d);
   storePricingImport(r,d.pricingChangeHorizon??'12M');
   series[r.day]={bp:r.next,source,method:'OIS'};

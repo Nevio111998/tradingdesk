@@ -1,13 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Tradingdesk – RateProbability",
-  "version": "1.1.2",
-  "description": "Übernimmt sichtbare Rates-Daten auf Anforderung in deine Wochenanalyse.",
-  "permissions": ["scripting"],
+  "version": "2.0.0",
+  "description": "Persönlicher Import über den freigegebenen JSON-Endpunkt.",
+  "permissions": ["cookies", "storage"],
   "host_permissions": ["https://rateprobability.com/*"],
+  "options_page": "options.html",
+  "action": {"default_popup": "options.html"},
   "background": {"service_worker": "worker.js"},
-  "content_scripts": [{
-    "matches": ["https://nevio111998.github.io/tradingdesk/*"],
-    "js": ["bridge.js"]
-  }]
+  "content_scripts": [{"matches":["https://nevio111998.github.io/tradingdesk/*"],"js":["bridge.js"]}]
 }
