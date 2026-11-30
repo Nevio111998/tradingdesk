@@ -883,6 +883,59 @@ function pairHistoryHtml(pair,rows,caption){
  }).join('');
  return '<details class="trade-addon-details"><summary>Rates-Verlauf · '+esc(pair)+'</summary><section class="pricing-summary"><p>'+esc(caption)+' · '+esc(pair.slice(0,3))+' minus '+esc(pair.slice(3))+' in bp</p><table><thead><tr><th>Kennzahl</th><th>Aktuell</th><th>Letzter Stand</th><th>Vorwoche</th></tr></thead><tbody>'+body+'</tbody></table></section></details>';
 }
+function meetingPath(snapshot){
+ const dates=Object.keys(snapshot?.path||{}).filter(validYieldDate).sort();
+ if(!dates.length || dates[0]!==snapshot.next?.meeting || !Number.isFinite(snapshot.next.bp))return [];
+ const first=snapshot.path[dates[0]];
+ return dates.map(date=>({date,bp:snapshot.next.bp+(snapshot.path[date]-first)*100}));
+}
+function pairMeetingPath(m,pair){
+ if(!m||!pair)return null;
+ const base=pair.slice(0,3),quote=pair.slice(3),history=state.settings.pricingImports||{};
+ const cutoff=c=>[m.date,m.currencies?.[c]?.bankRateAsOf||''].sort().pop();
+ const through=[cutoff(base),cutoff(quote)].sort()[0];
+ const days=Object.keys(history[base]||{}).filter(d=>d<=through && history[quote]?.[d]?.path && history[base][d].path).sort().reverse();
+ const day=days[0];
+ if(!day)return null;
+ const previous=days.find(d=>d<day && d>=shiftYieldDate(day,-4));
+ const week=days.find(d=>d<=shiftYieldDate(day,-7) && d>=shiftYieldDate(day,-10));
+ function timeline(d){
+  const a=meetingPath(history[base]?.[d]),b=meetingPath(history[quote]?.[d]);
+  if(!a.length||!b.length)return {};
+  const end=[a.at(-1).date,b.at(-1).date].sort()[0];
+  const out={};
+  for(const date of [...new Set([...a,...b].map(p=>p.date))].sort()){
+   if(date>end)break;
+   const x=a.filter(p=>p.date<=date).at(-1),y=b.filter(p=>p.date<=date).at(-1);
+   out[date]={date,banks:[x?.date===date?base:'',y?.date===date?quote:''].filter(Boolean).join(' / '),
+    bp:(x?.bp??0)-(y?.bp??0),ref:[a[0].date,b[0].date,x?.date,y?.date].join('/')};
+  }
+  return out;
+ }
+ const last=timeline(previous),prior=timeline(week);
+ const rows=Object.values(timeline(day)).map(p=>({...p,
+  daily:last[p.date]?.ref===p.ref?p.bp-last[p.date].bp:null,
+  weekly:prior[p.date]?.ref===p.ref?p.bp-prior[p.date].bp:null}));
+ return rows.length?{day,previous,week,rows}:null;
+}
+function pairMeetingHtml(pair,path){
+ if(!pair)return '';
+ const base=pair.slice(0,3),quote=pair.slice(3);
+ function result(value){
+  if(!Number.isFinite(value))return '–';
+  const n=Number(value.toFixed(1));
+  return pricingBpHtml(n)+'<small>'+esc(n?'Für '+(n>0?base:quote):'Neutral')+'</small>';
+ }
+ const title='Sitzungspfad · '+esc(pair);
+ if(!path?.rows?.length)return '<details class="trade-addon-details"><summary>'+title+'</summary><p>Für beide Währungen wird ein JSON-Import mit demselben Datenstand benötigt.</p></details>';
+ const columns=['Termin','Pricing bis zum Termin','Δ letzter Stand','Δ Vorwoche'];
+ const rows=path.rows.map(p=>'<tr><th scope="row">'+esc(dateFmt(p.date))+'<small>'+esc(p.banks)+'</small></th>'+
+  [p.bp,p.daily,p.weekly].map((v,i)=>'<td><span class="pricing-mobile-label">'+columns[i+1]+'</span>'+result(v)+'</td>').join('')+'</tr>').join('');
+ return '<details class="trade-addon-details"><summary>'+title+'</summary><section class="pricing-summary"><p>Stand '+esc(dateFmt(path.day))+
+  ' · Kumulierte erwartete Zinsänderung: '+esc(base)+' minus '+esc(quote)+'. „Für“ zeigt, welche Währung das relative Zinspricing begünstigt.</p><table><thead><tr>'+
+  columns.map((v,i)=>'<th scope="col">'+v+([path.previous,path.week][i-2]?'<small>'+esc(dateFmt([path.previous,path.week][i-2]))+'</small>':'')+'</th>').join('')+
+  '</tr></thead><tbody>'+rows+'</tbody></table></section></details>';
+}
 function tradeRatesSource(t){
  return findRecord(t.macroId)||t.macroSnapshot;
 }
@@ -891,13 +944,13 @@ function captureRatesEntry(t){
  const m=tradeRatesSource(t),pair=t.pair||'';
  const currencies={};
  for(const c of [pair.slice(0,3),pair.slice(3)])if(m?.currencies?.[c])currencies[c]=clone(m.currencies[c]);
- t.ratesEntry={at:now(),pair,rows:pairRatesHistory(m,pair),source:m?{id:m.id,date:m.date,currencies,
+ t.ratesEntry={at:now(),pair,rows:pairRatesHistory(m,pair),meetingPath:pairMeetingPath(m,pair),source:m?{id:m.id,date:m.date,currencies,
   pairs:clone((m.pairs||[]).filter(p=>p.pair===pair))}:null};
 }
 function tradeRatesHistoryHtml(t){
- if(t.ratesEntry)return pairHistoryHtml(t.ratesEntry.pair,t.ratesEntry.rows,'Beim Öffnen gespeichert · '+dateTimeFmt(t.ratesEntry.at));
+ if(t.ratesEntry)return pairHistoryHtml(t.ratesEntry.pair,t.ratesEntry.rows,'Beim Öffnen gespeichert · '+dateTimeFmt(t.ratesEntry.at))+(t.ratesEntry.meetingPath?pairMeetingHtml(t.ratesEntry.pair,t.ratesEntry.meetingPath):'');
  if(t.analyticsEntry||['Offen','Geschlossen'].includes(t.status))return '<p class="text-small">Kein Rates-Verlauf beim Einstieg gespeichert.</p>';
- return pairHistoryHtml(t.pair||'',pairRatesHistory(tradeRatesSource(t),t.pair||''),'Gespeicherte Beobachtungen');
+ return pairHistoryHtml(t.pair||'',pairRatesHistory(tradeRatesSource(t),t.pair||''),'Gespeicherte Beobachtungen')+pairMeetingHtml(t.pair,pairMeetingPath(tradeRatesSource(t),t.pair));
 }
 function storeRealObservation(c,day,d){
  const series=(state.settings.realHistory??={})[c]??={};
@@ -921,7 +974,7 @@ function pairScreenSummary(m,p){
  const reports=window.FXMacroResearch?.summaries(p.pair)||[];
  const history=reports.length?pairDetailHtml(m.id,p.id,'reports','Gespeicherte Makroberichte',reports.map(r=>'<p><strong>'+esc(dateTimeFmt(r.as_of))+' · '+esc(r.decision)+'</strong><br>'+esc(r.summary)+'</p>').join('')):'';
  const facts=[['EdgeFinder-Bias',edge],['Renditespread (Base − Quote)',spread===null?'Nicht berechnet':signed(spread,1)+' bp'],['These',p.thesis],['Invalidierung',p.invalidation]];
- return `<button type="button" class="button button-ghost" data-pair-screen-back>← Zum Paar-Screener</button><h2>${esc(p.pair)} · Entscheidung</h2><dl>${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'Offen')}</dd></div>`).join('')}</dl><p>Nächster High-Impact-Termin ab Analyse-Datum · ${pairScreenEvent(event)}</p><p><strong>Seit deiner letzten Prüfung</strong> · ${esc(changes[0]||((p.reviewBasis||p.lastPairReview?.basis)?'Keine Änderung':'Kein Vergleichsstand erfasst'))}</p>${changes.length>1?pairDetailHtml(m.id,p.id,'changes','Alle Änderungen','<ul>'+changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>'):''}<div class="inline-actions">${btn('pair-watch',p.status==='Watchlist'?'Auf der Watchlist':'Auf Watchlist','outline',p.status==='Watchlist'?'disabled':'')}${btn('create-trade-from-pair','Trade-Idee erstellen','primary')}${btn('pair-research','Zweitmeinung einholen')}</div>${pairHistoryHtml(p.pair,pairRatesHistory(m,p.pair),"Gespeicherte Beobachtungen")}${history}`;
+ return `<button type="button" class="button button-ghost" data-pair-screen-back>← Zum Paar-Screener</button><h2>${esc(p.pair)} · Entscheidung</h2><dl>${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'Offen')}</dd></div>`).join('')}</dl><p>Nächster High-Impact-Termin ab Analyse-Datum · ${pairScreenEvent(event)}</p><p><strong>Seit deiner letzten Prüfung</strong> · ${esc(changes[0]||((p.reviewBasis||p.lastPairReview?.basis)?'Keine Änderung':'Kein Vergleichsstand erfasst'))}</p>${changes.length>1?pairDetailHtml(m.id,p.id,'changes','Alle Änderungen','<ul>'+changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>'):''}<div class="inline-actions">${btn('pair-watch',p.status==='Watchlist'?'Auf der Watchlist':'Auf Watchlist','outline',p.status==='Watchlist'?'disabled':'')}${btn('create-trade-from-pair','Trade-Idee erstellen','primary')}${btn('pair-research','Zweitmeinung einholen')}</div>${pairHistoryHtml(p.pair,pairRatesHistory(m,p.pair),"Gespeicherte Beobachtungen")}${pairMeetingHtml(p.pair,pairMeetingPath(m,p.pair))}${history}`;
 }
 function refreshPairScreen(){const m=current();if(!m||m.kind!=='macro')return;const table=$('#pair-screen-results');if(table)table.innerHTML=pairScreenTable(m);const summary=$('#pair-screen-summary');const p=pairData(m,state.pairId);if(summary&&p)summary.innerHTML=pairScreenSummary(m,p);const decision=$('#pair-decision-summary');if(decision&&p)decision.innerHTML=pairDecisionHtml(m,p);}
 function renderPairShortlist(m){
