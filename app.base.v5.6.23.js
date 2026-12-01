@@ -403,6 +403,20 @@ function weeklyCurveImport(row,horizon){
  return null;
 }
 const pricingWindows=[['next','Nächste Sitzung'],['quarter','3 Monate'],['year','12 Monate']];
+function applyReportedProbability(row){
+ const source=row.decisions?.[row.meeting];
+ if(Number.isFinite(source?.prob)&&source.prob>=0&&source.prob<=100&&typeof source.cut==='boolean'){
+  row.hike=source.cut?0:source.prob;
+  row.cut=source.cut?source.prob:0;
+  row.hold=100-source.prob;
+  if(Math.abs(row.next)>row.step&&source.prob<100){
+   row.hold=null;
+   if(source.cut)row.hike=null;else row.cut=null;
+  }
+ }else if(Math.abs(row.next)>=row.step){
+  row.hike=row.hold=row.cut=null;
+ }
+}
 function pricingProbabilityNote(bp,step){
  return Math.abs(bp)>step?signed(bp,1)+' bp eingepreist · mehr als ein Standardschritt':'Keine eindeutige Aufteilung';
 }
@@ -583,13 +597,13 @@ function readRatesFor(doc){
    const d=doc.currencies?.[row.code];
    const stale=validRatesRow(row) && (row.day<(d?.meetingPricingDay||'') || row.day<(d?.bankRateAsOf||'').slice(0,10));
    if(!validRatesRow(row)||stale)return '<tr><th>'+esc(row.code)+'</th><td colspan="8">'+esc(stale?'Übersprungen: neuerer Stand in der Analyse.':row.error||'Daten unvollständig.')+'</td></tr>';
-   if(Math.abs(row.next)>row.step||(!row.decisions&&Math.abs(row.next)===row.step))row.hike=row.hold=row.cut=null;
+   applyReportedProbability(row);
    const horizon=d?.pricingChangeHorizon??'12M';
    row.week=weeklyCurveImport(row,horizon);
    const week=row.week;
    const comparison=week?horizon+' · '+dateFmt(week.date)+' · '+week.delta+' bp seit '+dateFmt(week.day):'Keine Übernahme ('+(horizon||'Horizont offen')+')';
    valid.push(row);
-   return '<tr>'+[row.code,dateFmt(row.day),dateFmt(row.meeting),row.rate,row.next,row.quarter,row.year??'–',row.hike===null?pricingProbabilityNote(row.next,row.step):[row.hike,row.hold,row.cut].join(' / ')+' ('+row.step+' bp)',comparison].map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
+   return '<tr>'+[row.code,dateFmt(row.day),dateFmt(row.meeting),row.rate,row.next,row.quarter,row.year??'–',[row.hike,row.hold,row.cut].every(v=>v===null)?pricingProbabilityNote(row.next,row.step):[row.hike,row.hold,row.cut].map(v=>v??'–').join(' / ')+' ('+row.step+' bp)',comparison].map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
   }).join('');
   ratesPreview={id:doc.id,rows:valid,carry:currentCarry(data.carry)};
   modal('RateProbability · Vorschau','<div style="overflow-x:auto"><table><thead><tr>'+['Währung','Stand','Sitzung','Zins %','Nächste bp','3M bp','12M bp','Hike / Hold / Cut % (Schritt)','Current − 1w ago'].map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+lines+'</tbody></table></div>',
@@ -627,7 +641,7 @@ async function saveRatesPreview(doc){
   applyMeetingStand(d,r.meeting,series,r.day);
   Object.assign(d,{bankRate:String(r.rate),bankRateSource:source,bankRateAsOf:r.day,
    pricing3m:String(r.quarter),pricing3mSource:source,pricing3mAsOf:r.day,pricing3mMethod:'OIS',
-   probabilityNotice:r.hike===null?pricingProbabilityNote(r.next,r.step):'',probHike:r.hike===null?'':String(r.hike),probHold:r.hold===null?'':String(r.hold),probCut:r.cut===null?'':String(r.cut),probabilityStepBp:r.step});
+   probabilityNotice:r.hold===null?pricingProbabilityNote(r.next,r.step):'',probHike:r.hike===null?'':String(r.hike),probHold:r.hold===null?'':String(r.hold),probCut:r.cut===null?'':String(r.cut),probabilityStepBp:r.step});
   if(Number.isFinite(r.year))Object.assign(d,{pricing12m:String(r.year),pricing12mSource:source,pricing12mAsOf:r.day,pricing12mMethod:'OIS'});
  }
  ratesPreview=null;
