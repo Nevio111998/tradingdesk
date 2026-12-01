@@ -452,7 +452,11 @@ function storePricingImport(row,horizon){
  const snapshot=days[row.day]??={};
  const prob=probabilityPoint(row);
  if(prob)snapshot.prob=prob;
- if(row.implied)snapshot.path=row.implied;
+ if(row.implied){
+  snapshot.path=row.implied;
+  if(Array.isArray(row.meetings))snapshot.meetingDates=[...new Set(row.meetings.filter(validYieldDate))].sort();
+  else delete snapshot.meetingDates;
+ }
  if(Number.isFinite(row.rate))snapshot.rate=row.rate;
  for(const [key] of pricingWindows){
   if(!Number.isFinite(row[key]))continue;
@@ -473,6 +477,7 @@ function pricingImportsFrom(...sources){
    if(!validYieldDate(day))continue;
    const prob=probabilityPoint(snapshot?.prob);
    if(prob){const days=history[c]??={};(days[day]??={}).prob=prob;}
+   if(Array.isArray(snapshot?.meetingDates)){const days=history[c]??={};(days[day]??={}).meetingDates=[...new Set(snapshot.meetingDates.filter(validYieldDate))].sort();}
    if(snapshot?.path){const days=history[c]??={};(days[day]??={}).path=Object.fromEntries(Object.entries(snapshot.path).filter(([d,v])=>validYieldDate(d)&&Number.isFinite(v)));}
    if(Number.isFinite(snapshot?.rate)){const days=history[c]??={};(days[day]??={}).rate=snapshot.rate;}
    for(const [key] of [...pricingWindows,['selected']]){
@@ -601,7 +606,7 @@ async function saveRatesPreview(doc){
 function weeklyPricingHtml(m,c){
  const w=meetingWeek(m,c);
  const result=w.previous?signed(w.delta,1)+' bp · '+dateFmt(w.previous.date)+' ('+signed(w.previous.bp,1)+' bp) → '+dateFmt(w.current.date)+' ('+signed(w.current.bp,1)+' bp)':w.message;
- return pricingImportTable(m,c)+'<p class="text-small"><strong>Wochenvergleich nächste Sitzung</strong> · '+esc(result)+'</p>'+
+ return pricingImportTable(m,c)+driverTable(m,c)+'<p class="text-small"><strong>Wochenvergleich nächste Sitzung</strong> · '+esc(result)+'</p>'+
   '<div class="field"><label for="meeting-point-day">Beobachtungsdatum</label><input id="meeting-point-day" type="date" value="'+localDate()+'"></div>'+
   btn('confirm-meeting-pricing','Pricing speichern','outline')+btn('read-rates-import','Rates importieren','outline')+meetingHistoryList(c);
 }
@@ -975,6 +980,70 @@ function pairMeetingPath(m,pair){
   weekly:prior[p.date]?.ref===p.ref?p.bp-prior[p.date].bp:null}));
  return rows.length?{day,previous,week,rows}:null;
 }
+function individualMeetings(snapshot){
+ if(!snapshot)return [];
+ const dates=snapshot.meetingDates||Object.keys(snapshot.path||{}).filter(validYieldDate).sort();
+ const first=dates[0],initial=snapshot.next?.bp;
+ if(!first||first!==snapshot.next?.meeting||!Number.isFinite(initial))return [];
+ const levels=snapshot.path||{};
+ return dates.map((date,i)=>{
+  const previous=i?dates[i-1]:null;
+  const change=(a,b)=>Number.isFinite(levels[a])&&Number.isFinite(levels[b])?(levels[a]-levels[b])*100:null;
+  const afterFirst=change(date,first);
+  return {date,previous,total:i===0?initial:afterFirst===null?null:initial+afterFirst,
+   move:i===0?initial:change(date,previous)};
+ });
+}
+function meetingDrivers(code,day,week){
+ const history=state.settings.pricingImports?.[code]||{};
+ const prior=new Map(individualMeetings(history[week]).map(row=>[row.date,row]));
+ return individualMeetings(history[day]).map(row=>{
+  const old=prior.get(row.date);
+  const previousMove=old&&old.previous===row.previous?old.move:null;
+  const delta=Number.isFinite(previousMove)&&Number.isFinite(row.move)?Number((row.move-previousMove).toFixed(1)):null;
+  return {...row,previousMove,delta};
+ });
+}
+function driverTable(m,c){
+ const history=state.settings.pricingImports?.[c]||{};
+ const cutoff=[m.date,m.currencies?.[c]?.bankRateAsOf||''].sort().pop();
+ const dates=Object.keys(history).filter(d=>d<=cutoff&&history[d].path).sort().reverse();
+ const day=dates[0];
+ if(!day)return '';
+ const week=dates.find(d=>d<=shiftYieldDate(day,-7)&&d>=shiftYieldDate(day,-10));
+ const rows=meetingDrivers(c,day,week);
+ if(!rows.length)return '';
+ const columns=['Bis zum Termin','Für diese Sitzung','Vorwoche für diese Sitzung','Änderung'];
+ const max=Math.max(0,...rows.map(row=>Math.abs(row.delta||0)));
+ const top=rows.filter(row=>max&&Math.abs(row.delta)===max);
+ const summary=top.length?'Grösste Veränderung · '+top.map(r=>dateFmt(r.date)+' ('+signed(r.delta,1)+' bp)').join(', '):
+  rows.some(r=>r.delta===0)?'Vergleichbare Sitzungen unverändert.':'Noch kein vergleichbarer Wochenstand.';
+ const body=rows.map(r=>'<tr><th scope="row">'+dateFmt(r.date)+'</th>'+[r.total,r.move,r.previousMove,r.delta].map((v,i)=>
+  '<td><span class="pricing-mobile-label">'+columns[i]+'</span>'+pricingBpHtml(v)+'</td>').join('')+'</tr>').join('');
+ return '<details class="trade-addon-details"><summary>Welche Sitzung treibt die Veränderung?</summary><section class="pricing-summary"><h4>'+summary+'</h4><p>Stand '+dateFmt(day)+(week?' · Vorwoche '+dateFmt(week):'')+'</p><table><thead><tr><th>Sitzung</th>'+columns.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></section></details>';
+}
+function pairDriverText(pair,direction,path){
+ if(!path?.week)return 'Für die Einordnung fehlt ein gemeinsamer Wochenvergleich.';
+ const base=pair.slice(0,3),quote=pair.slice(3);
+ const timeline=new Map(path.rows.map(r=>[r.date,r]));
+ const banks=[base,quote].map(code=>meetingDrivers(code,path.day,path.week).map(row=>({...row,code})));
+ function covered(date){
+  return banks.every(rows=>{
+   const latest=rows.filter(r=>r.date<=date).at(-1);
+   return rows.length&&date<=rows.at(-1).date&&(!latest||Number.isFinite(latest.total)&&Number.isFinite(latest.delta));
+  });
+ }
+ const changes=banks.flat()
+  .filter(row=>Number.isFinite(row.delta)&&Number.isFinite(timeline.get(row.date)?.weekly)&&covered(row.date))
+  .sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||a.date.localeCompare(b.date));
+ const first=changes[0];
+ if(!first)return 'Keine vergleichbaren Sitzungstermine für beide Währungen.';
+ if(!first.delta)return 'Das Pricing der vergleichbaren Einzelsitzungen ist gegenüber der Vorwoche unverändert.';
+ const relative=Number(timeline.get(first.date).weekly.toFixed(1));
+ const bias=direction==='Long Bias'?1:direction==='Short Bias'?-1:0;
+ const assessment=!relative?'Paar neutral':bias?(relative*bias>0?'für':'gegen')+' deinen '+(bias>0?'Long':'Short'):'für '+(relative>0?base:quote);
+ return first.code+' am '+dateFmt(first.date)+' ('+signed(first.delta,1)+' bp) '+(Math.abs(changes[1]?.delta)===Math.abs(first.delta)?'gehört zu den stärksten Veränderungen':'zeigt die stärkste Veränderung')+' gegenüber der Vorwoche. Bis zu diesem Termin insgesamt '+signed(relative,1)+' bp im Paar · '+assessment+'.';
+}
 function pairMeetingHtml(pair,path){
  if(!pair)return '';
  const base=pair.slice(0,3),quote=pair.slice(3);
@@ -1146,8 +1215,9 @@ function pairScreenSummary(m,p){
  const edge=[p.edge,snapshot?.total_score!=null?'Import '+snapshot.total_score+' · '+dateTimeFmt(snapshot.captured_at):''].filter(Boolean).join(' · ');
  const reports=window.FXMacroResearch?.summaries(p.pair)||[];
  const history=reports.length?pairDetailHtml(m.id,p.id,'reports','Gespeicherte Makroberichte',reports.map(r=>'<p><strong>'+esc(dateTimeFmt(r.as_of))+' · '+esc(r.decision)+'</strong><br>'+esc(r.summary)+'</p>').join('')):'';
+ const path=pairMeetingPath(m,p.pair);
  const facts=[['EdgeFinder-Bias',edge],['Renditespread (Base − Quote)',spread===null?'Nicht berechnet':signed(spread,1)+' bp'],['These',p.thesis],['Invalidierung',p.invalidation]];
- return `<button type="button" class="button button-ghost" data-pair-screen-back>← Zum Paar-Screener</button><h2>${esc(p.pair)} · Entscheidung</h2><dl>${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'Offen')}</dd></div>`).join('')}</dl><p>Nächster High-Impact-Termin ab Analyse-Datum · ${pairScreenEvent(event)}</p><p><strong>Seit deiner letzten Prüfung</strong> · ${esc(changes[0]||((p.reviewBasis||p.lastPairReview?.basis)?'Keine Änderung':'Kein Vergleichsstand erfasst'))}</p>${changes.length>1?pairDetailHtml(m.id,p.id,'changes','Alle Änderungen','<ul>'+changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>'):''}<div class="inline-actions">${btn('pair-watch',p.status==='Watchlist'?'Auf der Watchlist':'Auf Watchlist','outline',p.status==='Watchlist'?'disabled':'')}${btn('create-trade-from-pair','Trade-Idee erstellen','primary')}${btn('pair-research','Zweitmeinung einholen')}</div>${carryHtml(pairCarry(m,p.pair),p.pair)}${pairProbabilityHtml(m,p.pair)}${pairHistoryHtml(p.pair,pairRatesHistory(m,p.pair),"Gespeicherte Beobachtungen")}${pairMeetingHtml(p.pair,pairMeetingPath(m,p.pair))}${history}`;
+ return `<button type="button" class="button button-ghost" data-pair-screen-back>← Zum Paar-Screener</button><h2>${esc(p.pair)} · Entscheidung</h2><dl>${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'Offen')}</dd></div>`).join('')}</dl><p>Nächster High-Impact-Termin ab Analyse-Datum · ${pairScreenEvent(event)}</p><p><strong>Seit deiner letzten Prüfung</strong> · ${esc(changes[0]||((p.reviewBasis||p.lastPairReview?.basis)?'Keine Änderung':'Kein Vergleichsstand erfasst'))}</p>${changes.length>1?pairDetailHtml(m.id,p.id,'changes','Alle Änderungen','<ul>'+changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>'):''}<div class="inline-actions">${btn('pair-watch',p.status==='Watchlist'?'Auf der Watchlist':'Auf Watchlist','outline',p.status==='Watchlist'?'disabled':'')}${btn('create-trade-from-pair','Trade-Idee erstellen','primary')}${btn('pair-research','Zweitmeinung einholen')}</div>${carryHtml(pairCarry(m,p.pair),p.pair)}${pairProbabilityHtml(m,p.pair)}${pairHistoryHtml(p.pair,pairRatesHistory(m,p.pair),"Gespeicherte Beobachtungen")}<p><strong>Sitzungstreiber</strong> · ${esc(pairDriverText(p.pair,p.direction,path))}</p>${pairMeetingHtml(p.pair,path)}${history}`;
 }
 function refreshPairScreen(){const m=current();if(!m||m.kind!=='macro')return;const table=$('#pair-screen-results');if(table)table.innerHTML=pairScreenTable(m);const summary=$('#pair-screen-summary');const p=pairData(m,state.pairId);if(summary&&p)summary.innerHTML=pairScreenSummary(m,p);const decision=$('#pair-decision-summary');if(decision&&p)decision.innerHTML=pairDecisionHtml(m,p);}
 function renderPairShortlist(m){
