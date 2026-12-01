@@ -40,7 +40,7 @@ function runtime() {
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={state,D,probabilityHistory,pairProbabilityHtml,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={state,D,tradeMeetingScenarios,meetingWindowEnd,probabilityHistory,pairProbabilityHtml,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
   const api = context.window.test;
   api.state.db = db;
@@ -71,6 +71,20 @@ function runtime() {
  record('USD',day,70,50);
  assert.equal(app.probabilityHistory('USD',day).prior.reason,'Andere Schrittgrösse');
  assert.doesNotMatch(app.pairProbabilityHtml({date:day},'USDCAD'),/Für USD/);
+}
+{
+ const app=runtime();
+ assert.equal(app.meetingWindowEnd('2026-12-04','2–5 Handelstage'),'2026-12-11');
+ const currency={nextMeetingDate:'2026-12-09',meetingHistoryDate:'2026-12-09',pricingNext:'24',probabilityStepBp:25};
+ const entry={planDay:'2026-12-04',planHorizon:'1–3 Wochen',pair:'USDCAD',direction:'Long',source:{currencies:{USD:currency,CAD:currency}}};
+ const trade={ratesEntry:entry,status:'Offen',direction:'Short'};
+ const html=app.tradeMeetingScenarios(trade);
+ assert.match(html,/Nahe am Pricing/);
+ assert.match(html,/Δ -24.0 bp · Spricht gegen Long/);
+ assert.match(html,/Δ -24.0 bp · Stützt Long/);
+ entry.planDay='2026-11-01';
+ assert.match(app.tradeMeetingScenarios(trade),/Nach dem geplanten Haltezeitraum/);
+ assert.equal(app.tradeMeetingScenarios({status:'Offen'}),'');
 }
 const rt=runtime();
 {
