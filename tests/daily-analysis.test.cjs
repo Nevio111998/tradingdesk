@@ -40,7 +40,7 @@ function runtime() {
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={state,D,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={state,D,probabilityHistory,pairProbabilityHtml,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
   const api = context.window.test;
   api.state.db = db;
@@ -54,6 +54,24 @@ function runtime() {
 
 
 (async()=>{
+{
+ const app=runtime(), meeting='2026-12-09', day='2026-11-30';
+ function record(code,date,hike,step=25){
+  app.storePricingImport({code,day:date,meeting,step,hike,hold:100-hike,cut:0},'12M');
+ }
+ for(const code of ['USD','CAD']){
+  record(code,'2026-11-23',30);
+  record(code,'2026-11-27',40);
+  record(code,day,code==='USD'?60:40);
+ }
+ app.state.settings.pricingImports=app.pricingImportsFrom(app.state.settings.pricingImports);
+ assert.equal(app.probabilityHistory('USD',day).prior.old.hike,40);
+ assert.equal(app.probabilityHistory('USD',day).week.old.hike,30);
+ assert.match(app.pairProbabilityHtml({date:day},'USDCAD'),/Für USD/);
+ record('USD',day,70,50);
+ assert.equal(app.probabilityHistory('USD',day).prior.reason,'Andere Schrittgrösse');
+ assert.doesNotMatch(app.pairProbabilityHtml({date:day},'USDCAD'),/Für USD/);
+}
 const rt=runtime();
 {
  const rates=runtime();

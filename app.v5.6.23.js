@@ -180,7 +180,7 @@
       const key=label.textContent.trim();if(replacements[key])label.textContent=replacements[key];
     }
     const subsection=[...document.querySelectorAll('.currency-subsection h4')].find(h=>h.textContent.trim()==='Sitzungswahrscheinlichkeiten');
-    if(subsection){const section=subsection.closest('.currency-subsection');if(section&&!section.querySelector('.v5612-prob-note')){const note=document.createElement('p');note.className='currency-section-note v5612-prob-note';note.textContent='Aktuell und gestern jeweils in %. Bei „Neue Tagesanalyse“ werden die Vergleichswerte einmalig aus der Ausgangsanalyse übernommen. Danach bleiben sie frei bearbeitbar.';section.appendChild(note)}}
+    if(subsection){const section=subsection.closest('.currency-subsection');if(section&&!section.querySelector('.v5612-prob-note')){const note=document.createElement('p');note.className='currency-section-note v5612-prob-note';note.textContent='Beim Rates-Import stammen die Vergleichswerte aus dem letzten vergleichbaren Stand der vier vorangegangenen Tage. Das genaue Datum steht im Verlauf.';section.appendChild(note)}}
   }
 
   function makePairScreenCollapsible(){

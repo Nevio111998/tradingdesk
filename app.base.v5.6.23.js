@@ -105,6 +105,7 @@ function dailyMacroCopy(source,date){
  copy.currencies=copy.currencies||{};
  for(const code of C){
   const prior=source.currencies?.[code]||{},target=copy.currencies[code]||(copy.currencies[code]={});
+  if(state.settings.pricingImports?.[code]?.[prior.bankRateAsOf]?.prob)continue;
   for(const [comparison,current] of [['probHikeChange','probHike'],['probHoldChange','probHold'],['probCutChange','probCut']])target[comparison]=prior[current]??'';
  }
 
@@ -125,7 +126,7 @@ function dailyMacroCopy(source,date){
 }
 function dailyMacroModal(){
  const source=current();if(source?.kind!=='macro')return;
- modal('Neue Tagesanalyse',`<p>Ausgangsbasis: <strong>${esc(source.title)}</strong> (${esc(dateFmt(source.date))}).</p><div class="field"><label for="daily-analysis-date">Datum der neuen Analyse</label><input id="daily-analysis-date" type="date" value="${attr(localDate())}" required></div><p>Währungswerte, Quellen, Datenstände, Notizen und Ereignisse werden als Ausgangspunkt übernommen. Hike/Hold/Cut gestern werden einmalig aus den aktuellen Prozentwerten der Ausgangsanalyse gesetzt – für alle acht Währungen. Die Wochenvergleiche der Renditen und des Pricings werden nicht verschoben.</p><p>Häkchen und Paarbewertungen beginnen ungeprüft. Bisherige Paarbewertungen und manuelle Repricing-Overrides bleiben als Referenz sichtbar; Overrides sind in der neuen Analyse nicht aktiv.</p><p>Die Originalanalyse samt Screenshots bleibt erhalten. Screenshots werden nicht dupliziert.</p><p id="daily-analysis-error" role="alert"></p>`,btn('close-modal','Abbrechen')+btn('daily-analysis-create','Tagesanalyse erstellen','primary'));
+ modal('Neue Tagesanalyse',`<p>Ausgangsbasis: <strong>${esc(source.title)}</strong> (${esc(dateFmt(source.date))}).</p><div class="field"><label for="daily-analysis-date">Datum der neuen Analyse</label><input id="daily-analysis-date" type="date" value="${attr(localDate())}" required></div><p>Währungswerte, Quellen, Datenstände, Notizen und Ereignisse werden als Ausgangspunkt übernommen. Importierte Sitzungswahrscheinlichkeiten behalten ihren Vergleichsstand. Bei manuell gepflegten Währungen dienen die aktuellen Prozentwerte der Ausgangsanalyse als Vergleich. Die Wochenvergleiche der Renditen und des Pricings werden nicht verschoben.</p><p>Häkchen und Paarbewertungen beginnen ungeprüft. Bisherige Paarbewertungen und manuelle Repricing-Overrides bleiben als Referenz sichtbar; Overrides sind in der neuen Analyse nicht aktiv.</p><p>Die Originalanalyse samt Screenshots bleibt erhalten. Screenshots werden nicht dupliziert.</p><p id="daily-analysis-error" role="alert"></p>`,btn('close-modal','Abbrechen')+btn('daily-analysis-create','Tagesanalyse erstellen','primary'));
 }
 function createDailyMacro(){
  const source=current();if(source?.kind!=='macro'||!$('#daily-analysis-date'))return;
@@ -397,10 +398,60 @@ function weeklyCurveImport(row,horizon){
  return null;
 }
 const pricingWindows=[['next','Nächste Sitzung'],['quarter','3 Monate'],['year','12 Monate']];
+function probabilityPoint(row){
+ if(!validYieldDate(row?.meeting)||!Number.isFinite(row.step)||row.step<=0)return null;
+ const {meeting,step,hike,hold,cut}=row;
+ if(![hike,hold,cut].every(v=>Number.isFinite(v)&&v>=0&&v<=100))return null;
+ return {meeting,step,hike,hold,cut};
+}
+function probabilityHistory(c,through){
+ const days=state.settings.pricingImports?.[c]||{};
+ const dates=Object.keys(days).filter(day=>day<=through).sort().reverse();
+ const day=dates[0],point=days[day]?.prob;
+ if(!point)return null;
+ function comparison(min,max){
+  const date=dates.find(d=>d<=shiftYieldDate(day,-min)&&d>=shiftYieldDate(day,-max)&&days[d].prob);
+  const old=days[date]?.prob;
+  if(!old)return {reason:'Vergleichsstand fehlt'};
+  if(old.meeting!==point.meeting)return {date,reason:'Sitzungswechsel'};
+  if(old.step!==point.step)return {date,reason:'Andere Schrittgrösse'};
+  return {date,old};
+ }
+ return {day,point,prior:comparison(1,4),week:comparison(7,10)};
+}
+function probabilityView(m,c){
+ return probabilityHistory(c,[m.date,m.currencies?.[c]?.bankRateAsOf||''].sort().pop());
+}
+function probabilityTable(m,c){
+ const h=probabilityView(m,c);
+ if(!h)return '<p>Der nächste bestätigte Rates-Import liefert den ersten Wahrscheinlichkeitsstand.</p>';
+ function cell(label,ref,key){
+  const delta=ref.old?Number((h.point[key]-ref.old[key]).toFixed(1)):null;
+  return '<td><span class="pricing-mobile-label">'+label+'</span>'+(ref.old?ref.old[key]+' % <small>Δ '+signed(delta||0,1)+' pp</small>':ref.reason)+(ref.date?'<small>'+dateFmt(ref.date)+'</small>':'')+'</td>';
+ }
+ const rows=['hike','hold','cut'].map(key=>'<tr><th scope="row">'+({hike:'Hike',hold:'Hold',cut:'Cut'})[key]+'</th><td><span class="pricing-mobile-label">Aktuell</span>'+h.point[key]+' %</td>'+cell('Letzter Stand',h.prior,key)+cell('Vorwoche',h.week,key)+'</tr>').join('');
+ return '<section class="pricing-summary"><h4>Sitzungswahrscheinlichkeiten im Verlauf · '+dateFmt(h.day)+'</h4><p>Sitzung '+dateFmt(h.point.meeting)+' · Schritt '+h.point.step+' bp · Änderung in Prozentpunkten (pp)</p><table><thead><tr><th>Szenario</th><th>Aktuell</th><th>Letzter Stand</th><th>Vorwoche</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
+}
+function pairProbabilityHtml(m,pair){
+ const base=pair.slice(0,3),quote=pair.slice(3);
+ const a=probabilityView(m,base),b=probabilityView(m,quote);
+ function line(key){
+  if(!a?.[key].old||!b?.[key].old||a.day!==b.day||a[key].date!==b[key].date)return 'Kein gemeinsamer Vergleichsstand';
+  function shift(h){
+   const old=h[key].old;
+   return ((h.point.hike-old.hike)-(h.point.cut-old.cut))*h.point.step/100;
+  }
+  const diff=Number((shift(a)-shift(b)).toFixed(2));
+  return (diff===0?'Ausgeglichen':'Für '+(diff>0?base:quote))+' · '+dateFmt(a[key].date)+' → '+dateFmt(a.day);
+ }
+ return '<section class="card"><h4>Sitzungswahrscheinlichkeiten · '+esc(pair)+'</h4><p>Veränderung der Hike-minus-Cut-Wahrscheinlichkeit, gewichtet mit der jeweiligen Zinsschrittgrösse.</p><p>Seit letztem Stand · '+line('prior')+'</p><p>Gegenüber Vorwoche · '+line('week')+'</p></section>';
+}
 function storePricingImport(row,horizon){
  const history=state.settings.pricingImports??={};
  const days=history[row.code]??={};
  const snapshot=days[row.day]??={};
+ const prob=probabilityPoint(row);
+ if(prob)snapshot.prob=prob;
  if(row.implied)snapshot.path=row.implied;
  if(Number.isFinite(row.rate))snapshot.rate=row.rate;
  for(const [key] of pricingWindows){
@@ -420,6 +471,8 @@ function pricingImportsFrom(...sources){
  for(const source of sources)for(const c of C){
   for(const [day,snapshot] of Object.entries(source?.[c]||{})){
    if(!validYieldDate(day))continue;
+   const prob=probabilityPoint(snapshot?.prob);
+   if(prob){const days=history[c]??={};(days[day]??={}).prob=prob;}
    if(snapshot?.path){const days=history[c]??={};(days[day]??={}).path=Object.fromEntries(Object.entries(snapshot.path).filter(([d,v])=>validYieldDate(d)&&Number.isFinite(v)));}
    if(Number.isFinite(snapshot?.rate)){const days=history[c]??={};(days[day]??={}).rate=snapshot.rate;}
    for(const [key] of [...pricingWindows,['selected']]){
@@ -532,6 +585,8 @@ async function saveRatesPreview(doc){
   if(!r.week && d.pricingChangeSource===source){d.pricingChange='';d.pricingChangeAsOf='';delete d.pricingChangeCurrentBp;delete d.pricingChangePreviousBp;}
   if(r.day===localDate() && qualityPresent(d.real))storeRealObservation(r.code,r.day,d);
   storePricingImport(r,d.pricingChangeHorizon??'12M');
+  const previous=probabilityHistory(r.code,r.day)?.prior.old;
+  for(const [key,field] of [['hike','probHikeChange'],['hold','probHoldChange'],['cut','probCutChange']])d[field]=previous?String(previous[key]):'';
   series[r.day]={bp:r.next,source,method:'OIS'};
   applyMeetingStand(d,r.meeting,series,r.day);
   Object.assign(d,{bankRate:String(r.rate),bankRateSource:source,bankRateAsOf:r.day,
@@ -635,7 +690,7 @@ function importYieldHistory(incoming,local){
  }
  return result;
 }
-function currencyInputSections(m,c,d){return `<section class="currency-input-section card" aria-labelledby="currency-section-A"><div class="currency-section-heading"><span class="currency-section-letter" aria-hidden="true">A</span><h3 id="currency-section-A">Zentralbank & Entscheidung</h3></div><div class="currency-section-body"><div class="form-grid">${currencyField(c,'bankRate','Aktueller Leitzins (%)','number','0.00','','Wert in Prozent eintragen; für deine Vergleiche denselben Referenzsatz verwenden.')}${currencyField(c,'bankDate','Letzte Zentralbankentscheidung','date')}${currencyField(c,'nextMeetingDate','Nächste Zentralbank-Sitzung','date')}${currencyField(c,'tone','Zentralbank-Ton','select','',['Hawkish','Leicht Hawkish','Neutral','Leicht Dovish','Dovish','Unklar'])}${currencyField(c,'pricingNext','Nächste Sitzung: erwartete Veränderung (bp)','number','z. B. -25')}</div><div id="meeting-week">${weeklyPricingHtml(m,c)}</div></div></section><section class="currency-input-section card" aria-labelledby="currency-section-B"><div class="currency-section-heading"><span class="currency-section-letter" aria-hidden="true">B</span><h3 id="currency-section-B">Marktpricing & Wahrscheinlichkeiten</h3></div><div class="currency-section-body"><div class="form-grid">${currencyField(c,'pricing3m','Pricing in 3 Monaten (kumulierte bp)','number','Optional')}${currencyField(c,'pricing12m','Pricing in 12 Monaten (kumulierte bp)','number','Optional')}</div><div class="currency-subsection"><h4>Erwartungsänderung gegenüber Vorwoche</h4><div class="form-grid">${changeHorizonFields(c,d)}${currencyField(c,'pricingChange','Änderung des gewählten Pricings ggü. Vorwoche (bp)','number','z. B. +12.5','','Kumulierte Erwartungsänderung in bp. Positiv = hawkisheres Pricing, negativ = dovisheres Pricing. Keine Hike-/Hold-/Cut-Wahrscheinlichkeit.')}</div></div><div class="currency-subsection"><h4>Sitzungswahrscheinlichkeiten</h4><p class="currency-section-note">Aktuell in %, Veränderung gegenüber Vorwoche in Prozentpunkten (pp).</p><div class="currency-probabilities"><div class="currency-probability-column">${currencyField(c,'probHike','Hike aktuell (%)','number','0–100')}${currencyField(c,'probHikeChange','Hike Δ Vorwoche (pp)','number','z. B. +8')}</div><div class="currency-probability-column">${currencyField(c,'probHold','Hold / Pause aktuell (%)','number','0–100')}${currencyField(c,'probHoldChange','Hold Δ Vorwoche (pp)','number','z. B. -3')}</div><div class="currency-probability-column">${currencyField(c,'probCut','Cut aktuell (%)','number','0–100')}${currencyField(c,'probCutChange','Cut Δ Vorwoche (pp)','number','z. B. -5')}</div></div></div></div></section><section class="currency-input-section card" aria-labelledby="currency-section-C"><div class="currency-section-heading"><span class="currency-section-letter" aria-hidden="true">C</span><h3 id="currency-section-C">Renditen & Realzins</h3></div><div class="currency-section-body">${yieldEditor(c,d)}<div class="form-grid">${currencyField(c,'yield2','2Y-Rendite aktuell (%)','number','',null,'','','readonly')}${currencyField(c,'yield2Prev','Vor 1 Woche (%)','number','',null,'','','readonly')}${currencyField(c,'yield2Prev2','Vor 2 Wochen (%)','number','',null,'','','readonly')}${currencyField(c,'real','EdgeFinder Real Yield (%)','number','Leitzins − CPI YoY')}${currencyField(c,'realTenor','Realzins-Definition / Methode','text','EdgeFinder: Leitzins − CPI YoY')}</div></div></section><section class="currency-input-section card" aria-labelledby="currency-section-D"><div class="currency-section-heading"><span class="currency-section-letter" aria-hidden="true">D</span><h3 id="currency-section-D">Bias & Interpretation</h3></div><div class="currency-section-body"><div class="form-grid">${currencyField(c,'bias','Währungs-Bias','select','',D.bias)}${currencyField(c,'confidence','Confidence','select','',['High','Medium','Low'])}${currencyField(c,'asOf','Datenstand / Uhrzeit','datetime-local')}</div>${boxField(`currencies.${c}.notes`,'Interpretation',d.notes,'Was hat sich verändert, was ist eingepreist und was könnte den Bias ändern?')}${boxField(`currencies.${c}.source`,'Quellen / Links / Datenstand',d.source,'Originalquelle, Zeitpunkt, ggf. Datenanbieter und Kontrakt')}</div></section>`}
+function currencyInputSections(m,c,d){return `<section class="currency-input-section card" aria-labelledby="currency-section-A"><div class="currency-section-heading"><span class="currency-section-letter" aria-hidden="true">A</span><h3 id="currency-section-A">Zentralbank & Entscheidung</h3></div><div class="currency-section-body"><div class="form-grid">${currencyField(c,'bankRate','Aktueller Leitzins (%)','number','0.00','','Wert in Prozent eintragen; für deine Vergleiche denselben Referenzsatz verwenden.')}${currencyField(c,'bankDate','Letzte Zentralbankentscheidung','date')}${currencyField(c,'nextMeetingDate','Nächste Zentralbank-Sitzung','date')}${currencyField(c,'tone','Zentralbank-Ton','select','',['Hawkish','Leicht Hawkish','Neutral','Leicht Dovish','Dovish','Unklar'])}${currencyField(c,'pricingNext','Nächste Sitzung: erwartete Veränderung (bp)','number','z. B. -25')}</div><div id="meeting-week">${weeklyPricingHtml(m,c)}</div></div></section><section class="currency-input-section card" aria-labelledby="currency-section-B"><div class="currency-section-heading"><span class="currency-section-letter" aria-hidden="true">B</span><h3 id="currency-section-B">Marktpricing & Wahrscheinlichkeiten</h3></div><div class="currency-section-body"><div class="form-grid">${currencyField(c,'pricing3m','Pricing in 3 Monaten (kumulierte bp)','number','Optional')}${currencyField(c,'pricing12m','Pricing in 12 Monaten (kumulierte bp)','number','Optional')}</div><div class="currency-subsection"><h4>Erwartungsänderung gegenüber Vorwoche</h4><div class="form-grid">${changeHorizonFields(c,d)}${currencyField(c,'pricingChange','Änderung des gewählten Pricings ggü. Vorwoche (bp)','number','z. B. +12.5','','Kumulierte Erwartungsänderung in bp. Positiv = hawkisheres Pricing, negativ = dovisheres Pricing. Keine Hike-/Hold-/Cut-Wahrscheinlichkeit.')}</div></div><div class="currency-subsection"><h4>Sitzungswahrscheinlichkeiten</h4><p class="currency-section-note">Aktuell in %, Veränderung gegenüber Vorwoche in Prozentpunkten (pp).</p><div class="currency-probabilities"><div class="currency-probability-column">${currencyField(c,'probHike','Hike aktuell (%)','number','0–100')}${currencyField(c,'probHikeChange','Hike Δ Vorwoche (pp)','number','z. B. +8')}</div><div class="currency-probability-column">${currencyField(c,'probHold','Hold / Pause aktuell (%)','number','0–100')}${currencyField(c,'probHoldChange','Hold Δ Vorwoche (pp)','number','z. B. -3')}</div><div class="currency-probability-column">${currencyField(c,'probCut','Cut aktuell (%)','number','0–100')}${currencyField(c,'probCutChange','Cut Δ Vorwoche (pp)','number','z. B. -5')}</div></div></div>${probabilityTable(m,c)}</div></section><section class="currency-input-section card" aria-labelledby="currency-section-C"><div class="currency-section-heading"><span class="currency-section-letter" aria-hidden="true">C</span><h3 id="currency-section-C">Renditen & Realzins</h3></div><div class="currency-section-body">${yieldEditor(c,d)}<div class="form-grid">${currencyField(c,'yield2','2Y-Rendite aktuell (%)','number','',null,'','','readonly')}${currencyField(c,'yield2Prev','Vor 1 Woche (%)','number','',null,'','','readonly')}${currencyField(c,'yield2Prev2','Vor 2 Wochen (%)','number','',null,'','','readonly')}${currencyField(c,'real','EdgeFinder Real Yield (%)','number','Leitzins − CPI YoY')}${currencyField(c,'realTenor','Realzins-Definition / Methode','text','EdgeFinder: Leitzins − CPI YoY')}</div></div></section><section class="currency-input-section card" aria-labelledby="currency-section-D"><div class="currency-section-heading"><span class="currency-section-letter" aria-hidden="true">D</span><h3 id="currency-section-D">Bias & Interpretation</h3></div><div class="currency-section-body"><div class="form-grid">${currencyField(c,'bias','Währungs-Bias','select','',D.bias)}${currencyField(c,'confidence','Confidence','select','',['High','Medium','Low'])}${currencyField(c,'asOf','Datenstand / Uhrzeit','datetime-local')}</div>${boxField(`currencies.${c}.notes`,'Interpretation',d.notes,'Was hat sich verändert, was ist eingepreist und was könnte den Bias ändern?')}${boxField(`currencies.${c}.source`,'Quellen / Links / Datenstand',d.source,'Originalquelle, Zeitpunkt, ggf. Datenanbieter und Kontrakt')}</div></section>`}
 // Transient view state only; no changes to records or IndexedDB.
 const currencyDetailStates=new Map();
 function currencyDetailOpen(key){return currencyDetailStates.get(key)?' open':'';}
@@ -1001,7 +1056,7 @@ function pairScreenSummary(m,p){
  const reports=window.FXMacroResearch?.summaries(p.pair)||[];
  const history=reports.length?pairDetailHtml(m.id,p.id,'reports','Gespeicherte Makroberichte',reports.map(r=>'<p><strong>'+esc(dateTimeFmt(r.as_of))+' · '+esc(r.decision)+'</strong><br>'+esc(r.summary)+'</p>').join('')):'';
  const facts=[['EdgeFinder-Bias',edge],['Renditespread (Base − Quote)',spread===null?'Nicht berechnet':signed(spread,1)+' bp'],['These',p.thesis],['Invalidierung',p.invalidation]];
- return `<button type="button" class="button button-ghost" data-pair-screen-back>← Zum Paar-Screener</button><h2>${esc(p.pair)} · Entscheidung</h2><dl>${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'Offen')}</dd></div>`).join('')}</dl><p>Nächster High-Impact-Termin ab Analyse-Datum · ${pairScreenEvent(event)}</p><p><strong>Seit deiner letzten Prüfung</strong> · ${esc(changes[0]||((p.reviewBasis||p.lastPairReview?.basis)?'Keine Änderung':'Kein Vergleichsstand erfasst'))}</p>${changes.length>1?pairDetailHtml(m.id,p.id,'changes','Alle Änderungen','<ul>'+changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>'):''}<div class="inline-actions">${btn('pair-watch',p.status==='Watchlist'?'Auf der Watchlist':'Auf Watchlist','outline',p.status==='Watchlist'?'disabled':'')}${btn('create-trade-from-pair','Trade-Idee erstellen','primary')}${btn('pair-research','Zweitmeinung einholen')}</div>${carryHtml(pairCarry(m,p.pair),p.pair)}${pairHistoryHtml(p.pair,pairRatesHistory(m,p.pair),"Gespeicherte Beobachtungen")}${pairMeetingHtml(p.pair,pairMeetingPath(m,p.pair))}${history}`;
+ return `<button type="button" class="button button-ghost" data-pair-screen-back>← Zum Paar-Screener</button><h2>${esc(p.pair)} · Entscheidung</h2><dl>${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'Offen')}</dd></div>`).join('')}</dl><p>Nächster High-Impact-Termin ab Analyse-Datum · ${pairScreenEvent(event)}</p><p><strong>Seit deiner letzten Prüfung</strong> · ${esc(changes[0]||((p.reviewBasis||p.lastPairReview?.basis)?'Keine Änderung':'Kein Vergleichsstand erfasst'))}</p>${changes.length>1?pairDetailHtml(m.id,p.id,'changes','Alle Änderungen','<ul>'+changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>'):''}<div class="inline-actions">${btn('pair-watch',p.status==='Watchlist'?'Auf der Watchlist':'Auf Watchlist','outline',p.status==='Watchlist'?'disabled':'')}${btn('create-trade-from-pair','Trade-Idee erstellen','primary')}${btn('pair-research','Zweitmeinung einholen')}</div>${carryHtml(pairCarry(m,p.pair),p.pair)}${pairProbabilityHtml(m,p.pair)}${pairHistoryHtml(p.pair,pairRatesHistory(m,p.pair),"Gespeicherte Beobachtungen")}${pairMeetingHtml(p.pair,pairMeetingPath(m,p.pair))}${history}`;
 }
 function refreshPairScreen(){const m=current();if(!m||m.kind!=='macro')return;const table=$('#pair-screen-results');if(table)table.innerHTML=pairScreenTable(m);const summary=$('#pair-screen-summary');const p=pairData(m,state.pairId);if(summary&&p)summary.innerHTML=pairScreenSummary(m,p);const decision=$('#pair-decision-summary');if(decision&&p)decision.innerHTML=pairDecisionHtml(m,p);}
 function renderPairShortlist(m){
