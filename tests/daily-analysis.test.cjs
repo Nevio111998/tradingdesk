@@ -132,6 +132,24 @@ function runtime() {
  assert.match(app.driverTable(m,'USD'),/27.01.2021/);
  const path=app.pairMeetingPath(m,'EURUSD');
  assert.match(app.pairDriverText('EURUSD','Short Bias',path),/USD am .*für deinen Short/);
+ const imports=app.state.settings.pricingImports;
+ for(const [code,delta] of [['EUR',1],['USD',-2],['CAD',4]]){
+  imports[code]??={};
+  imports[code]['2020-11-27']=JSON.parse(JSON.stringify(imports[code]['2020-11-23']||{}));
+  imports[code][m.date]??={};
+  imports[code]['2020-11-27'].quarter={meeting:dates[1],bp:10};
+  imports[code][m.date].quarter={meeting:dates[1],bp:10+delta};
+ }
+ const insights=app.pairMeetingPath(m,'EURUSD').insights;
+ assert.equal(insights.driver.date,dates[1]);
+ assert.equal(insights.driver.net,-8);
+ assert.equal(insights.breadth[0].higher,1);
+ assert.equal(insights.breadth[1].higher,0);
+ assert.equal(insights.extremes[1].high.date,dates[1]);
+ assert.equal(insights.extremes[1].low.date,dates[0]);
+ assert.equal(app.pairMeetingPath(m,'USDEUR').insights.driver.net,8);
+ imports.CAD[m.date].quarter.meeting=dates[2];
+ assert.equal(app.pairMeetingPath(m,'EURUSD').insights.breadth[0].count,1);
  delete app.state.settings.pricingImports.USD[m.date].path[dates[1]];
  assert.equal(app.meetingDrivers('USD',m.date,'2020-11-23')[2].delta,null);
  app.state.settings.pricingImports.EUR[m.date].meetingDates.splice(1,1);

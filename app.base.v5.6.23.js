@@ -1024,7 +1024,7 @@ function pairMeetingPath(m,pair){
  const rows=Object.values(timeline(day)).map(p=>({...p,
   daily:last[p.date]?.ref===p.ref?p.bp-last[p.date].bp:null,
   weekly:prior[p.date]?.ref===p.ref?p.bp-prior[p.date].bp:null}));
- return rows.length?{day,previous,week,rows}:null;
+ return rows.length?{day,previous,week,rows,insights:pairPathInsights(base,quote,history,day,previous)}:null;
 }
 function individualMeetings(snapshot){
  if(!snapshot)return [];
@@ -1070,6 +1070,70 @@ function driverTable(m,c){
   '<td><span class="pricing-mobile-label">'+columns[i]+'</span>'+pricingBpHtml(v)+'</td>').join('')+'</tr>').join('');
  return '<details class="trade-addon-details"><summary>Welche Sitzung treibt die Veränderung?</summary><section class="pricing-summary"><h4>'+summary+'</h4><p>Stand '+dateFmt(day)+(week?' · Vorwoche '+dateFmt(week):'')+'</p><table><thead><tr><th>Sitzung</th>'+columns.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></section></details>';
 }
+function pairPathInsights(base,quote,history,day,previous){
+ const codes=[base,quote];
+ const banks=codes.map(code=>meetingDrivers(code,day,previous));
+ const moves=new Map();
+ for(const [index,rows] of banks.entries())for(const row of rows){
+  if(!moves.has(row.date))moves.set(row.date,[0,0]);
+  moves.get(row.date)[index]=row.delta;
+ }
+ const priorBanks=codes.map(code=>individualMeetings(history[code]?.[previous]));
+ const ranked=[];
+ const commonEnd=banks.every(rows=>rows.length)?banks.map(rows=>rows.at(-1).date).sort()[0]:'';
+ for(const [date,legs] of moves){
+  if(date>commonEnd||!legs.every(Number.isFinite)||priorBanks.some(rows=>!rows.length||date>rows.at(-1).date))continue;
+  if(priorBanks.some((rows,i)=>rows.some(row=>row.date===date)&&!banks[i].some(row=>row.date===date)))continue;
+  ranked.push({date,legs,net:Number((legs[0]-legs[1]).toFixed(1))});
+ }
+ ranked.sort((a,b)=>Math.abs(b.net)-Math.abs(a.net)||a.date.localeCompare(b.date));
+ const changes={};
+ for(const code of C){
+  const latest=history[code]?.[day]?.quarter,old=history[code]?.[previous]?.quarter;
+  if(latest?.meeting&&latest.meeting===old?.meeting&&Number.isFinite(latest.bp)&&Number.isFinite(old.bp))
+   changes[code]=Math.round((latest.bp-old.bp)*10);
+ }
+ const breadth=codes.map(code=>{
+  if(!Object.hasOwn(changes,code))return null;
+  const peers=Object.keys(changes).filter(peer=>peer!==code);
+  return {count:peers.length,higher:peers.filter(peer=>changes[code]>changes[peer]).length,
+   equal:peers.filter(peer=>changes[code]===changes[peer]).length};
+ });
+ const extremes=banks.map(rows=>{
+  if(!rows.length||rows.some(row=>!Number.isFinite(row.total)))return null;
+  const high=rows.reduce((a,b)=>a.total>=b.total?a:b);
+  const low=rows.reduce((a,b)=>a.total<=b.total?a:b);
+  const point=r=>({date:r.date,bp:r.total});
+  return {high:point(high),low:point(low),end:point(rows.at(-1))};
+ });
+ return {driver:ranked[0]||null,breadth,extremes};
+}
+function pairInsightsHtml(pair,path){
+ const info=path?.insights;
+ if(!info)return '';
+ const codes=[pair.slice(0,3),pair.slice(3)];
+ const top=info.driver;
+ const driver=!top?'Noch kein vergleichbarer Tagesstand.':!top.net?'Vergleichbare Sitzungstermine im Paar unverändert.':
+  'Für '+codes[top.net>0?0:1]+' · '+dateFmt(top.date)+' · '+signed(top.net,1)+' bp im Paar ('+
+  codes.map((c,i)=>c+' '+signed(top.legs[i],1)+' bp').join(', ')+').';
+ const breadth=codes.map((code,i)=>{
+  const b=info.breadth[i];
+  if(!b?.count)return code+' · Kein vergleichbarer 3M-Stand.';
+  return code+' · stärker gestiegenes Pricing gegenüber '+b.higher+' von '+b.count+' Währungen · '+b.equal+' gleich · '+(b.count-b.higher-b.equal)+' schwächer.';
+ });
+ const extremes=codes.map((code,i)=>{
+  const e=info.extremes[i];
+  if(!e)return code+' · Sitzungspfad unvollständig.';
+  const point=p=>signed(p.bp,1)+' bp am '+dateFmt(p.date);
+  if(Math.abs(e.high.bp-e.low.bp)<0.05)return code+' · Durchgehend '+signed(e.end.bp,1)+' bp bis '+dateFmt(e.end.date)+'.';
+  return code+' · Hoch '+point(e.high)+' · Tief '+point(e.low)+' · Pfadende '+point(e.end)+'.';
+ });
+ return '<section class="pricing-summary"><p><strong>Grösste Veränderung je Sitzung</strong> · '+esc(driver)+'</p>'+
+  '<details class="trade-addon-details"><summary>Währungsbreite und Wendepunkte</summary><p>Stand '+esc(dateFmt(path.day))+
+  (path.previous?' · Vergleich '+esc(dateFmt(path.previous)):'')+'</p><h4>3M-Repricing im Währungsvergleich</h4>'+
+  breadth.map(s=>'<p>'+esc(s)+'</p>').join('')+'<h4>Hoch und Tief im eingepreisten Sitzungspfad</h4>'+
+  extremes.map(s=>'<p>'+esc(s)+'</p>').join('')+'</details></section>';
+}
 function pairDriverText(pair,direction,path){
  if(!path?.week)return 'Für die Einordnung fehlt ein gemeinsamer Wochenvergleich.';
  const base=pair.slice(0,3),quote=pair.slice(3);
@@ -1105,7 +1169,7 @@ function pairMeetingHtml(pair,path){
  const columns=['Termin','Pricing bis zum Termin','Δ letzter Stand','Δ Vorwoche'];
  const rows=path.rows.map(p=>'<tr><th scope="row">'+esc(dateFmt(p.date))+'<small>'+esc(p.banks)+'</small></th>'+
   [p.bp,p.daily,p.weekly].map((v,i)=>'<td><span class="pricing-mobile-label">'+columns[i+1]+'</span>'+result(v)+'</td>').join('')+'</tr>').join('');
- return '<details class="trade-addon-details"><summary>'+title+'</summary><section class="pricing-summary"><p>Stand '+esc(dateFmt(path.day))+
+ return pairInsightsHtml(pair,path)+'<details class="trade-addon-details"><summary>'+title+'</summary><section class="pricing-summary"><p>Stand '+esc(dateFmt(path.day))+
   ' · Kumulierte erwartete Zinsänderung: '+esc(base)+' minus '+esc(quote)+'. „Für“ zeigt, welche Währung das relative Zinspricing begünstigt.</p><table><thead><tr>'+
   columns.map((v,i)=>'<th scope="col">'+v+([path.previous,path.week][i-2]?'<small>'+esc(dateFmt([path.previous,path.week][i-2]))+'</small>':'')+'</th>').join('')+
   '</tr></thead><tbody>'+rows+'</tbody></table></section></details>';
