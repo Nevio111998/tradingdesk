@@ -910,6 +910,7 @@ function pairRatesHistory(m,pair){
     if(!Number.isFinite(baseRate)||!Number.isFinite(quoteRate))return null;
     value+=(baseRate-quoteRate)*100;
    }
+   if(key==='quarter'||key==='year')return {day,value,ref,baseBp:l.bp,quoteBp:r.bp};
    return {day,value,ref,horizon:k==='selected'?l.horizon:''};
   }
   return Number.isFinite(value)?{day,value,ref}:null;
@@ -1081,21 +1082,41 @@ function tradePricingSinceEntryHtml(t){
   return '<td><span class="pricing-mobile-label">'+title+'</span>'+
    (Number.isFinite(p?.value)?pricingBpHtml(p.value)+'<small>'+dateFmt(p.day)+'</small>':'–')+'</td>';
  }
- function comparison(old,p){
+ function attribution(old,p,field){
+  const base=pair.slice(0,3),quote=pair.slice(3);
+  function entryValue(code,saved){
+   if(Number.isFinite(saved))return saved;
+   const d=entry.source?.currencies?.[code];
+   if(d?.[field+'AsOf']!==old.day||d[field+'Source']!=='RateProbability')return null;
+   return num(d[field]);
+  }
+  const a=entryValue(base,old.baseBp),b=entryValue(quote,old.quoteBp);
+  if(a===null||b===null||Math.abs(a-b-old.value)>1e-7)return '<small>Einzelwerte beim Einstieg fehlen.</small>';
+  const x=Number((p.baseBp-a).toFixed(1)),y=Number((p.quoteBp-b).toFixed(1));
+  let explanation;
+  if(!x&&!y)explanation='Beide unverändert.';
+  else if(!x||!y)explanation='Bewegung kam vom '+esc(x?base:quote)+'.';
+  else if(Math.sign(x)!==Math.sign(y))explanation='Beide Bewegungen verstärken sich im Zinsabstand.';
+  else if(x===y)explanation='Beide Bewegungen gleichen sich im Zinsabstand aus.';
+  else explanation='Bewegungen wirken im Zinsabstand gegeneinander. Mehr Gewicht hat '+esc(Math.abs(x)>Math.abs(y)?base:quote)+'.';
+  return '<details><summary>Beiträge je Währung</summary><small>'+esc(base)+' '+signed(x||0,1)+' bp · '+esc(quote)+' '+signed(y||0,1)+' bp</small><small>'+explanation+'</small></details>';
+ }
+ function comparison(old,p,field){
   if(!Number.isFinite(old?.value))return 'Einstiegsstand fehlt';
   if(!Number.isFinite(p?.value)||p.day<opened||p.day<old.day)return 'Kein aktueller gemeinsamer Stand';
   if(!old.ref||!p.ref)return 'Sitzungstermin fehlt';
   if(old.ref!==p.ref)return 'Terminwechsel';
   const delta=Number((p.value-old.value).toFixed(1));
-  if(delta===0)return '0.0 bp · unverändert';
+  const details=attribution(old,p,field);
+  if(delta===0)return '0.0 bp · unverändert'+details;
   const supports=(delta>0)===(entry.direction==='Long');
-  return '<strong class="'+(supports?'pricing-positive':'pricing-negative')+'">'+signed(delta,1)+' bp · '+(supports?'für':'gegen')+' deinen '+entry.direction+'</strong>';
+  return '<strong class="'+(supports?'pricing-positive':'pricing-negative')+'">'+signed(delta,1)+' bp · '+(supports?'für':'gegen')+' deinen '+entry.direction+'</strong>'+details;
  }
  const rows=['3M-Pricing','12M-Pricing'].map(label=>{
   const old=entry.rows.find(row=>row.label===label)?.points?.[0];
   const p=current.find(row=>row.label===label)?.points?.[0];
   return '<tr><th scope="row">'+label+'</th>'+pointCell('Beim Einstieg',old)+pointCell('Letzter Stand',p)+
-   '<td><span class="pricing-mobile-label">Seit Einstieg</span>'+comparison(old,p)+'</td></tr>';
+   '<td><span class="pricing-mobile-label">Seit Einstieg</span>'+comparison(old,p,label==='3M-Pricing'?'pricing3m':'pricing12m')+'</td></tr>';
  }).join('');
  return '<section class="card card-pad pricing-summary">'+heading+'<p>'+esc(pair)+' '+entry.direction+' · '+esc(pair.slice(0,3))+' minus '+esc(pair.slice(3))+' · Einstieg '+dateFmt(opened)+'</p><table><thead><tr><th>Kennzahl</th><th>Beim Einstieg</th><th>Letzter Stand</th><th>Seit Einstieg</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
 }
