@@ -87,3 +87,6 @@
 
 .workspace-tabs { margin-bottom: 1rem; flex-wrap: wrap; }
 .pair-screen-summary dd { overflow-wrap: anywhere; }
+
+.pair-edit-fields > summary, details.currency-input-section > summary {cursor:pointer;font-weight:700;padding:12px}
+@media(max-width:760px){.pair-decision-layout{display:flex;flex-direction:column}.pair-decision-layout>.pair-decision-sidebar{order:-1}}
