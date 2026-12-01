@@ -25,13 +25,22 @@ function ratesRow(bank,code,rateField){
   if(points.some(p=>!p.date||!Number.isFinite(p.chg_bps)))return error;
   const path=points.filter(p=>p.date>=day).sort((a,b)=>a.date.localeCompare(b.date));
   const first=path[0];
-  if(!first||!Number.isFinite(first.prob_pct)||Math.abs(first.prob_pct)>100||typeof first.prob_is_cut!=='boolean')return error;
+  if(!first)return error;
   const horizon=n=>path.filter(p=>p.date<=ratesHorizon(day,n)).at(-1);
   const quarter=horizon(3),year=horizon(12);
   if(!quarter)return error;
-  const move=Math.abs(first.chg_bps)>=step?100:Math.abs(first.prob_pct);
-  const cut=first.chg_bps<0 || (first.chg_bps===0 && first.prob_is_cut);
-  return {code,day,rate,step,meeting:first.date,meetings:path.map(p=>p.date),next:first.chg_bps,
-    quarter:quarter.chg_bps,year:year?.chg_bps??null,hike:cut?0:move,hold:100-move,cut:cut?move:0,
+  const decisions=Object.fromEntries(path.map(p=>{
+    const point={bp:p.chg_bps};
+    if(Number.isFinite(p.prob_pct)&&Math.abs(p.prob_pct)<=100&&typeof p.prob_is_cut==='boolean'){
+      point.prob=Math.abs(p.prob_pct);point.cut=p.prob_is_cut;
+    }
+    return [p.date,point];
+  }));
+  const observation=decisions[first.date];
+  const move=Math.abs(first.chg_bps)<=step?observation.prob:null;
+  const known=Number.isFinite(move);
+  return {code,day,rate,step,meeting:first.date,meetings:path.map(p=>p.date),next:first.chg_bps,decisions,
+    quarter:quarter.chg_bps,year:year?.chg_bps??null,hike:known?(observation.cut?0:move):null,
+    hold:known?100-move:null,cut:known?(observation.cut?move:0):null,
     implied:Object.fromEntries(path.filter(p=>Number.isFinite(p.implied_rate)).map(p=>[p.date,p.implied_rate]))};
 }
