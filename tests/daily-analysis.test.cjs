@@ -101,6 +101,15 @@ function runtime() {
  record('USD','2020-12-01',18,32);
  let html=app.tradePricingSinceEntryHtml(t);
  assert.match(html,/-6.0 bp · für deinen Short/);
+ assert.match(html,/Bewegung kam vom EUR/);
+ const point=rows.find(row=>row.label==='3M-Pricing').points[0];
+ delete point.baseBp;delete point.quoteBp;
+ assert.match(app.tradePricingSinceEntryHtml(t),/Einzelwerte beim Einstieg fehlen/);
+ entry.source={currencies:{EUR:{pricing3m:'10',pricing3mAsOf:day,pricing3mSource:'RateProbability'},USD:{pricing3m:'18',pricing3mAsOf:day,pricing3mSource:'RateProbability'}}};
+ assert.doesNotMatch(app.tradePricingSinceEntryHtml(t),/Einzelwerte beim Einstieg fehlen/);
+ record('USD','2020-12-01',12,32);
+ assert.match(app.tradePricingSinceEntryHtml(t),/gleichen sich im Zinsabstand aus/);
+ record('USD','2020-12-01',18,32);
  assert.match(html,/\+4.0 bp · gegen deinen Short/);
  entry.direction='Long';
  assert.match(app.tradePricingSinceEntryHtml(t),/-6.0 bp · gegen deinen Long/);
