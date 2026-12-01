@@ -40,7 +40,7 @@ function runtime() {
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={state,D,pricingStand,validRatesRow,individualMeetings,backupContents,meetingDrivers,pairDriverText,driverTable,tradePricingSinceEntryHtml,tradeMeetingScenarios,meetingWindowEnd,probabilityHistory,pairProbabilityHtml,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={state,D,applyReportedProbability,pricingStand,validRatesRow,individualMeetings,backupContents,meetingDrivers,pairDriverText,driverTable,tradePricingSinceEntryHtml,tradeMeetingScenarios,meetingWindowEnd,probabilityHistory,pairProbabilityHtml,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
   const api = context.window.test;
   api.state.db = db;
@@ -143,6 +143,11 @@ function runtime() {
  const bank={rundate:'2020-11-22',assumed_move_bps:25,rates:{test:2},meetings:[
   {date:'2020-12-09',chg_bps:30,prob_pct:20,prob_is_cut:false,implied_rate:2.30},
   {date:'2021-01-27',chg_bps:41.5,prob_pct:46,prob_is_cut:false,implied_rate:2.42}]};
+ for(const [bp,prob,cut,expected] of [[25.7,100,false,[100,0,0]],[-25.7,100,true,[0,0,100]],[30,20,false,[20,null,null]]]){
+  const imported={next:bp,step:25,meeting:'2020-12-09',decisions:{'2020-12-09':{prob,cut}}};
+  app.applyReportedProbability(imported);
+  assert.deepEqual([imported.hike,imported.hold,imported.cut],expected);
+ }
  const row=addon.ratesRow(bank,'EUR','test');
  assert(app.validRatesRow(row));assert.equal(row.hike,null);
  app.storePricingImport(row,'12M');
