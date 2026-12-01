@@ -40,7 +40,7 @@ function runtime() {
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={state,D,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={state,D,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
   const api = context.window.test;
   api.state.db = db;
@@ -104,10 +104,18 @@ const rt=runtime();
  assert.deepEqual(Array.from(rows[1].points,p=>p.value),[15,20,28]);
  assert.equal(rows[4].points[0].value,115);
  assert.match(r.tradeRatesHistoryHtml(t),/für CAD/);
+ m.carry=r.currentCarry({day:'2020-11-23',values:{USD_CAD:100,USD_GBP:0,USD_JPY:null}});
+ assert.equal(m.carry.values.USDGBP,0);
+ assert.equal(m.carry.values.USDJPY,undefined);
+ assert.match(r.tradeCarryHtml(t),/unterstützt USDCAD Long/);
+ t.direction='Short';
+ assert.match(r.tradeCarryHtml(t),/spricht gegen USDCAD Short/);
  r.handleBound({dataset:{bind:'status'},value:'Offen'});
  assert.equal(t.ratesEntry.source.currencies.USD.pricing3m,'35');
  m.currencies.USD.pricing3m='60';r.state.settings.pricingImports.USD['2026-11-23'].quarter.bp=60;
  assert.equal(r.pairRatesHistory(m,t.pair)[1].points[0].value,40);
+ m.carry.values.USDCAD=-100;
+ assert.match(r.tradeCarryHtml(t),/spricht gegen USDCAD Short/);
  assert.equal(t.ratesEntry.rows[1].points[0].value,15);
  assert.equal(t.ratesEntry.source.currencies.USD.pricing3m,'35');
 }

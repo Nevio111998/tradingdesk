@@ -15,7 +15,8 @@ async function readAll(){
     if(!res.ok)return {error:'Abruf fehlgeschlagen (HTTP '+res.status+'). Zugang im Add-on prüfen.'};
     const data=JSON.parse(body);
     if(!data?.banks)throw Error();
-    return {rows:Object.entries(ratesBanks).map(([bank,[code,field]])=>ratesRow(data.banks[bank],code,field))};
+    const carry={day:ratesDay(data.carry?.rundate),values:data.carry?.current_bps};
+    return {carry,rows:Object.entries(ratesBanks).map(([bank,[code,field]])=>ratesRow(data.banks[bank],code,field))};
   }catch{return {error:'JSON-Abruf fehlgeschlagen. Verbindung, Cookie und Datenformat prüfen.'}}
 }
 chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
