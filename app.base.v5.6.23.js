@@ -960,7 +960,7 @@ function pairRatesHistory(m,pair){
     if(!Number.isFinite(baseRate)||!Number.isFinite(quoteRate))return null;
     value+=(baseRate-quoteRate)*100;
    }
-   if(key==='quarter'||key==='year')return {day,value,ref,baseBp:l.bp,quoteBp:r.bp};
+   if(key==='next'||key==='quarter'||key==='year')return {day,value,ref,baseBp:l.bp,quoteBp:r.bp};
    return {day,value,ref,horizon:k==='selected'?l.horizon:''};
   }
   return Number.isFinite(value)?{day,value,ref}:null;
@@ -1026,6 +1026,36 @@ function pairMeetingPath(m,pair){
   weekly:prior[p.date]?.ref===p.ref?p.bp-prior[p.date].bp:null}));
  return rows.length?{day,previous,week,rows,insights:pairPathInsights(base,quote,history,day,previous)}:null;
 }
+function researchPricingHistory(m,pair){
+ if(!m)return null;
+ const path=pairMeetingPath(m,pair);
+ const history=pairRatesHistory(m,pair);
+ const rounded=n=>Number(n.toFixed(2));
+ function point(p){
+  if(!p)return null;
+  const [baseMeeting,quoteMeeting]=p.ref?JSON.parse(p.ref):[null,null];
+  return {date:p.day,base_meeting:baseMeeting,quote_meeting:quoteMeeting,
+   base_bp:p.baseBp,quote_bp:p.quoteBp,pair_bp:rounded(p.value)};
+ }
+ function compare(current,prior){
+  const observation=point(prior);
+  if(!current||!prior)return {status:'missing_snapshot',observation};
+  if(!current.ref||!prior.ref)return {status:'missing_meeting',observation};
+  if(current.ref!==prior.ref)return {status:'meeting_changed',observation};
+  return {status:'comparable',observation,base_delta_bp:rounded(current.baseBp-prior.baseBp),
+   quote_delta_bp:rounded(current.quoteBp-prior.quoteBp),pair_delta_bp:rounded(current.value-prior.value)};
+ }
+ const metrics={};
+ for(const [key,label] of pairHistoryMetrics.slice(0,3)){
+  const [current,last,week]=history.find(r=>r.label===label)?.points||[];
+  metrics[key]={current:point(current),since_last:compare(current,last),since_week:compare(current,week)};
+ }
+ const insights=path?.insights;
+ return {metrics,path_context:insights?{date:path.day,comparison_date:path.previous||null,
+  base:pair.slice(0,3),quote:pair.slice(3),strongest_meeting:insights.driver,
+  breadth_3m_base:insights.breadth[0],breadth_3m_quote:insights.breadth[1]}:null};
+}
+window.FXResearchPricingHistory=researchPricingHistory;
 function individualMeetings(snapshot){
  if(!snapshot)return [];
  const dates=snapshot.meetingDates||Object.keys(snapshot.path||{}).filter(validYieldDate).sort();
