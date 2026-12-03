@@ -19,8 +19,8 @@ GitHub Pages serves the HTML, CSS and browser JavaScript directly. Personal reco
 | Component | Responsibility |
 | --- | --- |
 | `index.html`, `build-info.json` | Script loading order, active release files and SHA-256 fingerprints. |
-| `data.base.v5.6.23.js`, `app.base.v5.6.23.js` | Data definitions, forms, trade lifecycle, calculations and IndexedDB persistence. |
-| `app.v5.6.23.js`, `analytics.v5.6.23.js` | Pair and rates views, entry snapshots, journal metrics and drawdown on realised R. |
+| `data.base.v5.6.24.js`, `app.base.v5.6.24.js` | Data definitions, forms, trade lifecycle, calculations and IndexedDB persistence. |
+| `app.v5.6.24.js`, `analytics.v5.6.24.js` | Pair and rates views, entry snapshots, journal metrics and drawdown on realised R. |
 | `edgefinder-integration.js`, `chatgpt-macro.js`, `research-backup.js` | Imported research, manual report exchange and backup of six namespaced localStorage entries. |
 | `scripts/refresh_news.py`, `.github/workflows/news.yml`, `news.js` | A Python standard-library job normalises RSS and Atom feeds into `feeds/news.json`. The browser filters headlines and saves selected items with the analysis. |
 
