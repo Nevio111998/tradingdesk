@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.25';
+const BUILD_VERSION='5.6.26';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -538,6 +538,41 @@ function pricingBpHtml(value){
  const tone=rounded<0?'pricing-negative':rounded>0?'pricing-positive':'';
  return '<span class="'+tone+'">'+signed(rounded||0,1)+' bp</span>';
 }
+// Assess observed changes in bp; direction is rendered separately by each table.
+function ratesMoveSize(delta,start,end,samples){
+ if(!Number.isFinite(delta)||!validYieldDate(start)||!validYieldDate(end)||end<start)return '';
+ const magnitude=Math.abs(Number(delta.toFixed(1)));
+ const elapsed=Math.round((Date.parse(end)-Date.parse(start))/86400000);
+ const sizeNames=['Neutral / klein','Beachtenswert','Gross'];
+ let level=0,method;
+ const moves=[];
+ if(samples&&elapsed>0){
+  const byDay=new Map(samples.filter(Boolean).map(p=>[p.day,p]));
+  for(const p of byDay.values()){
+   if(p.day>start)continue;
+   const old=byDay.get(shiftYieldDate(p.day,-elapsed));
+   if(!old||p.ref==null||old.ref!==p.ref||p.horizon!==old.horizon)continue;
+   moves.push(Math.abs(Number((p.value-old.value).toFixed(1))));
+   if(moves.length===120)break;
+  }
+ }
+ if(moves.length>=40){
+  const below=moves.filter(v=>v<magnitude).length/moves.length;
+  level=magnitude===0?0:below>=0.95?2:below>=0.80?1:0;
+  method='Historie · '+moves.length+' frühere Veränderungen derselben Kennzahl über '+elapsed+' Kalendertage. Beachtenswert ab 80 %, gross ab 95 % kleineren Vergleichswerten.';
+ }else{
+  // Scale the provisional daily attention bands by the weekdays between observations.
+  const weeks=Math.floor(elapsed/7);
+  let weekdays=weeks*5;
+  const weekday=new Date(start+'T00:00:00Z').getUTCDay();
+  for(let i=1;i<=elapsed%7;i++)if((weekday+i)%7>0&&(weekday+i)%7<6)weekdays++;
+  const scale=Math.sqrt(Math.max(1,weekdays));
+  level=magnitude>=5*scale?2:magnitude>=2*scale?1:0;
+  method='Vorläufige Faustregel für '+Math.max(1,weekdays)+' Wochentag(e): beachtenswert ab '+(2*scale).toFixed(2)+' bp, gross ab '+(5*scale).toFixed(2)+' bp. Beschreibt die Grösse, keine Kursprognose.';
+ }
+ const basis=moves.length>=40?'Historie':'Faustregel';
+ return '<small class="rates-size rates-size-'+level+'" title="'+esc(method)+'">'+sizeNames[level]+' · '+basis+'</small>';
+}
 function pricingImportTable(m,c){
  const days=state.settings.pricingImports?.[c]||{};
  const through=[m.date,m.currencies?.[c]?.bankRateAsOf||''].sort().pop();
@@ -553,7 +588,12 @@ function pricingImportTable(m,c){
   if(!old||!point.meeting||!old.meeting)return '–';
   if(key==='selected' && old.horizon!==point.horizon)return 'Horizontwechsel';
   if(old.meeting!==point.meeting)return 'Sitzungswechsel';
-  return 'Δ '+pricingBpHtml(point.bp-old.bp);
+  const samples=dates.slice(0,500).map(d=>{
+   const sample=days[d][key];
+   if(!Number.isFinite(sample?.bp)||sample.horizon!==point.horizon)return null;
+   return {day:d,value:sample.bp,ref:sample.meeting};
+  });
+  return 'Δ '+pricingBpHtml(point.bp-old.bp)+ratesMoveSize(point.bp-old.bp,date,day,samples);
  }
  const horizon=days[day].selected?.horizon??m.currencies?.[c]?.pricingChangeHorizon??'12M';
  const fields=[...pricingWindows,['selected','Erwartungsänderung ggü. Vorwoche ('+horizon+')']];
@@ -906,7 +946,7 @@ const pairHistoryMetrics=[
  ['policy3','Erwarteter Leitzinsabstand 3M'],['policy12','Erwarteter Leitzinsabstand 12M'],
  ['yield','2Y-Renditeabstand'],['yield1','2Y-Repricing seit 1 Woche'],['yield2','2Y-Repricing seit 2 Wochen'],['real','Real-Yield-Abstand']
 ];
-function pairRatesHistory(m,pair){
+function pairRatesHistory(m,pair,fullSeries=false){
  pair=String(pair||'').toUpperCase().replace('/','');
  const base=pair.slice(0,3),quote=pair.slice(3);
  if(!m || !C.includes(base)||!C.includes(quote)||base===quote)return [];
@@ -917,6 +957,7 @@ function pairRatesHistory(m,pair){
   return Object.keys(series[base]||{}).filter(d=>d<=end && Object.hasOwn(series[quote]||{},d)).sort().reverse();
  }
  function periods(dates){
+  if(fullSeries)return dates.slice(0,500);
   const day=dates[0];
   if(!day)return [];
   const week=shiftYieldDate(day,-7);
@@ -972,6 +1013,7 @@ function pairRatesHistory(m,pair){
 }
 function pairHistoryHtml(pair,rows,caption){
  if(!rows?.length)return '';
+ const series=pairRatesHistory({date:localDate()},pair,true);
  const body=rows.map(({label,points})=>{
   const cells=['Aktuell','Letzter Stand','Vorwoche'].map((title,i)=>{
    const p=points[i],current=points[0];
@@ -980,7 +1022,7 @@ function pairHistoryHtml(pair,rows,caption){
     if(p.ref!==current.ref || current.ref===null)delta='Vergleichsbasis verschieden oder offen';
     else{
      const n=Number((current.value-p.value).toFixed(1));
-     delta='Δ '+pricingBpHtml(n)+(n?' · für '+esc(n>0?pair.slice(0,3):pair.slice(3)):'');
+     delta='Δ '+pricingBpHtml(n)+(n?' · für '+esc(n>0?pair.slice(0,3):pair.slice(3)):'')+ratesMoveSize(n,p.day,current.day,series.find(row=>row.label===label)?.points.filter(sample=>sample?.horizon===current.horizon));
     }
    }
    return '<td'+(!i?' class="pricing-now"':'')+'><span class="pricing-mobile-label">'+title+'</span>'+
@@ -1097,7 +1139,7 @@ function driverTable(m,c){
  const summary=top.length?'Grösste Veränderung · '+top.map(r=>dateFmt(r.date)+' ('+signed(r.delta,1)+' bp)').join(', '):
   rows.some(r=>r.delta===0)?'Vergleichbare Sitzungen unverändert.':'Noch kein vergleichbarer Wochenstand.';
  const body=rows.map(r=>'<tr><th scope="row">'+dateFmt(r.date)+(Number.isFinite(r.reported?.prob)?'<small>Quelle · '+(r.reported.cut?'Cut ':'Hike ')+r.reported.prob+' %</small>':'')+'</th>'+[r.total,r.move,r.previousMove,r.delta].map((v,i)=>
-  '<td><span class="pricing-mobile-label">'+columns[i]+'</span>'+pricingBpHtml(v)+'</td>').join('')+'</tr>').join('');
+  '<td><span class="pricing-mobile-label">'+columns[i]+'</span>'+pricingBpHtml(v)+(i===3?ratesMoveSize(v,week,day):'')+'</td>').join('')+'</tr>').join('');
  return '<details class="trade-addon-details"><summary>Welche Sitzung treibt die Veränderung?</summary><section class="pricing-summary"><h4>'+summary+'</h4><p>Stand '+dateFmt(day)+(week?' · Vorwoche '+dateFmt(week):'')+'</p><table><thead><tr><th>Sitzung</th>'+columns.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></section></details>';
 }
 function pairPathInsights(base,quote,history,day,previous){
@@ -1158,7 +1200,7 @@ function pairInsightsHtml(pair,path){
   if(Math.abs(e.high.bp-e.low.bp)<0.05)return code+' · Durchgehend '+signed(e.end.bp,1)+' bp bis '+dateFmt(e.end.date)+'.';
   return code+' · Hoch '+point(e.high)+' · Tief '+point(e.low)+' · Pfadende '+point(e.end)+'.';
  });
- return '<section class="pricing-summary"><p><strong>Grösste Veränderung je Sitzung</strong> · '+esc(driver)+'</p>'+
+ return '<section class="pricing-summary"><p><strong>Grösste Veränderung je Sitzung</strong> · '+esc(driver)+ratesMoveSize(top?.net,path.previous,path.day)+'</p>'+
   '<details class="trade-addon-details"><summary>Währungsbreite und Wendepunkte</summary><p>Stand '+esc(dateFmt(path.day))+
   (path.previous?' · Vergleich '+esc(dateFmt(path.previous)):'')+'</p><h4>3M-Repricing im Währungsvergleich</h4>'+
   breadth.map(s=>'<p>'+esc(s)+'</p>').join('')+'<h4>Hoch und Tief im eingepreisten Sitzungspfad</h4>'+
@@ -1198,7 +1240,7 @@ function pairMeetingHtml(pair,path){
  if(!path?.rows?.length)return '<details class="trade-addon-details"><summary>'+title+'</summary><p>Für beide Währungen wird ein JSON-Import mit demselben Datenstand benötigt.</p></details>';
  const columns=['Termin','Pricing bis zum Termin','Δ letzter Stand','Δ Vorwoche'];
  const rows=path.rows.map(p=>'<tr><th scope="row">'+esc(dateFmt(p.date))+'<small>'+esc(p.banks)+'</small></th>'+
-  [p.bp,p.daily,p.weekly].map((v,i)=>'<td><span class="pricing-mobile-label">'+columns[i+1]+'</span>'+result(v)+'</td>').join('')+'</tr>').join('');
+  [p.bp,p.daily,p.weekly].map((v,i)=>'<td><span class="pricing-mobile-label">'+columns[i+1]+'</span>'+result(v)+(i?ratesMoveSize(v,i===1?path.previous:path.week,path.day):'')+'</td>').join('')+'</tr>').join('');
  return pairInsightsHtml(pair,path)+'<details class="trade-addon-details"><summary>'+title+'</summary><section class="pricing-summary"><p>Stand '+esc(dateFmt(path.day))+
   ' · Kumulierte erwartete Zinsänderung: '+esc(base)+' minus '+esc(quote)+'. „Für“ zeigt, welche Währung das relative Zinspricing begünstigt.</p><table><thead><tr>'+
   columns.map((v,i)=>'<th scope="col">'+v+([path.previous,path.week][i-2]?'<small>'+esc(dateFmt([path.previous,path.week][i-2]))+'</small>':'')+'</th>').join('')+
@@ -1298,6 +1340,7 @@ function tradePricingSinceEntryHtml(t){
  }
  const pair=entry.pair,opened=entry.planDay||localDate(entry.at);
  const current=pairRatesHistory({date:localDate()},pair);
+ const series=pairRatesHistory({date:localDate()},pair,true);
  function pointCell(title,p){
   return '<td><span class="pricing-mobile-label">'+title+'</span>'+
    (Number.isFinite(p?.value)?pricingBpHtml(p.value)+'<small>'+dateFmt(p.day)+'</small>':'–')+'</td>';
@@ -1321,7 +1364,7 @@ function tradePricingSinceEntryHtml(t){
   else explanation='Bewegungen wirken im Zinsabstand gegeneinander. Mehr Gewicht hat '+esc(Math.abs(x)>Math.abs(y)?base:quote)+'.';
   return '<details><summary>Beiträge je Währung</summary><small>'+esc(base)+' '+signed(x||0,1)+' bp · '+esc(quote)+' '+signed(y||0,1)+' bp</small><small>'+explanation+'</small></details>';
  }
- function comparison(old,p,key){
+ function comparison(old,p,key,label){
   if(!Number.isFinite(old?.value))return 'Einstiegsstand fehlt';
   if(!Number.isFinite(p?.value)||p.day<opened||p.day<old.day)return 'Kein aktueller gemeinsamer Stand';
   if(key==='selected'&&old.horizon!==p.horizon)return 'Horizont gewechselt';
@@ -1331,7 +1374,8 @@ function tradePricingSinceEntryHtml(t){
   }
   const delta=Number((p.value-old.value).toFixed(1));
   const field={quarter:'pricing3m',year:'pricing12m'}[key];
-  const details=field?attribution(old,p,field):'';
+  const size=ratesMoveSize(delta,old.day,p.day,series.find(row=>row.label===label)?.points.filter(sample=>sample?.horizon===p.horizon));
+  const details=size+(field?attribution(old,p,field):'');
   if(delta===0)return '0.0 bp · unverändert'+details;
   const supports=(delta>0)===(entry.direction==='Long');
   return '<strong class="'+(supports?'pricing-positive':'pricing-negative')+'">'+signed(delta,1)+' bp · '+(supports?'für':'gegen')+' deinen '+entry.direction+'</strong>'+details;
@@ -1342,7 +1386,7 @@ function tradePricingSinceEntryHtml(t){
   const title=key==='selected'?'Relatives Repricing ggü. Vorwoche':label;
   const horizon=key==='selected'&&(p?.horizon||old?.horizon);
   return '<tr><th scope="row">'+title+(horizon?' · '+esc(horizon):'')+'</th>'+pointCell('Beim Einstieg',old)+pointCell('Letzter Stand',p)+
-   '<td><span class="pricing-mobile-label">Seit Einstieg</span>'+comparison(old,p,key)+'</td></tr>';
+   '<td><span class="pricing-mobile-label">Seit Einstieg</span>'+comparison(old,p,key,label)+'</td></tr>';
  }).join('');
  return '<section class="card card-pad pricing-summary">'+heading+'<p>'+esc(pair)+' '+entry.direction+' · '+esc(pair.slice(0,3))+' minus '+esc(pair.slice(3))+' · Einstieg '+dateFmt(opened)+'</p><table><thead><tr><th>Kennzahl</th><th>Beim Einstieg</th><th>Letzter Stand</th><th>Seit Einstieg</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
 }
