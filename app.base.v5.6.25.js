@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.24';
+const BUILD_VERSION='5.6.25';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -1321,22 +1321,28 @@ function tradePricingSinceEntryHtml(t){
   else explanation='Bewegungen wirken im Zinsabstand gegeneinander. Mehr Gewicht hat '+esc(Math.abs(x)>Math.abs(y)?base:quote)+'.';
   return '<details><summary>Beiträge je Währung</summary><small>'+esc(base)+' '+signed(x||0,1)+' bp · '+esc(quote)+' '+signed(y||0,1)+' bp</small><small>'+explanation+'</small></details>';
  }
- function comparison(old,p,field){
+ function comparison(old,p,key){
   if(!Number.isFinite(old?.value))return 'Einstiegsstand fehlt';
   if(!Number.isFinite(p?.value)||p.day<opened||p.day<old.day)return 'Kein aktueller gemeinsamer Stand';
-  if(!old.ref||!p.ref)return 'Sitzungstermin fehlt';
-  if(old.ref!==p.ref)return 'Terminwechsel';
+  if(key==='selected'&&old.horizon!==p.horizon)return 'Horizont gewechselt';
+  if(!key.startsWith('yield')){
+   if(!old.ref||!p.ref)return key==='real'?'Vergleichsbasis fehlt':'Sitzungstermin fehlt';
+   if(old.ref!==p.ref)return key==='real'?'Laufzeit gewechselt':'Terminwechsel';
+  }
   const delta=Number((p.value-old.value).toFixed(1));
-  const details=attribution(old,p,field);
+  const field={quarter:'pricing3m',year:'pricing12m'}[key];
+  const details=field?attribution(old,p,field):'';
   if(delta===0)return '0.0 bp · unverändert'+details;
   const supports=(delta>0)===(entry.direction==='Long');
   return '<strong class="'+(supports?'pricing-positive':'pricing-negative')+'">'+signed(delta,1)+' bp · '+(supports?'für':'gegen')+' deinen '+entry.direction+'</strong>'+details;
  }
- const rows=['3M-Pricing','12M-Pricing'].map(label=>{
+ const rows=pairHistoryMetrics.map(([key,label])=>{
   const old=entry.rows.find(row=>row.label===label)?.points?.[0];
   const p=current.find(row=>row.label===label)?.points?.[0];
-  return '<tr><th scope="row">'+label+'</th>'+pointCell('Beim Einstieg',old)+pointCell('Letzter Stand',p)+
-   '<td><span class="pricing-mobile-label">Seit Einstieg</span>'+comparison(old,p,label==='3M-Pricing'?'pricing3m':'pricing12m')+'</td></tr>';
+  const title=key==='selected'?'Relatives Repricing ggü. Vorwoche':label;
+  const horizon=key==='selected'&&(p?.horizon||old?.horizon);
+  return '<tr><th scope="row">'+title+(horizon?' · '+esc(horizon):'')+'</th>'+pointCell('Beim Einstieg',old)+pointCell('Letzter Stand',p)+
+   '<td><span class="pricing-mobile-label">Seit Einstieg</span>'+comparison(old,p,key)+'</td></tr>';
  }).join('');
  return '<section class="card card-pad pricing-summary">'+heading+'<p>'+esc(pair)+' '+entry.direction+' · '+esc(pair.slice(0,3))+' minus '+esc(pair.slice(3))+' · Einstieg '+dateFmt(opened)+'</p><table><thead><tr><th>Kennzahl</th><th>Beim Einstieg</th><th>Letzter Stand</th><th>Seit Einstieg</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
 }
