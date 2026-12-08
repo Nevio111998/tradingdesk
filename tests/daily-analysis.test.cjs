@@ -94,12 +94,17 @@ function runtime() {
  record('EUR',day,10,12);
  record('USD',day,18,32);
  const rows=app.pairRatesHistory({date:day},pair);
+ const rates=app.state.settings.yieldHistory={EUR:{[day]:1,'2020-12-01':0.9},USD:{[day]:2,'2020-12-01':2}};
+ const entrySpread=rows.find(r=>r.label==='2Y-Renditeabstand');
+ entrySpread.points=[{day,value:(rates.EUR[day]-rates.USD[day])*100,ref:''}];
  const entry={pair,direction:'Short',planDay:day,rows};
  const t={status:'Offen',ratesEntry:entry};
  record('EUR','2020-12-01',4,16);
- assert.doesNotMatch(app.tradePricingSinceEntryHtml(t),/für deinen Short/);
+ assert.doesNotMatch(app.tradePricingSinceEntryHtml(t).split('3M-Pricing')[1].split('</tr>')[0],/für deinen Short/);
  record('USD','2020-12-01',18,32);
  let html=app.tradePricingSinceEntryHtml(t);
+ assert.match(html,/-10.0 bp · für deinen Short/);
+ assert.match(html,/Relatives Repricing ggü. Vorwoche/);
  assert.match(html,/-6.0 bp · für deinen Short/);
  assert.match(html,/Bewegung kam vom EUR/);
  const point=rows.find(row=>row.label==='3M-Pricing').points[0];
