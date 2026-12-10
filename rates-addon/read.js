@@ -28,7 +28,6 @@ function ratesRow(bank,code,rateField){
   if(!first)return error;
   const horizon=n=>path.filter(p=>p.date<=ratesHorizon(day,n)).at(-1);
   const quarter=horizon(3),year=horizon(12);
-  if(!quarter)return error;
   const decisions=Object.fromEntries(path.map(p=>{
     const point={bp:p.chg_bps};
     if(Number.isFinite(p.prob_pct)&&Math.abs(p.prob_pct)<=100&&typeof p.prob_is_cut==='boolean'){
@@ -40,7 +39,7 @@ function ratesRow(bank,code,rateField){
   const move=Math.abs(first.chg_bps)<=step?observation.prob:null;
   const known=Number.isFinite(move);
   return {code,day,rate,step,meeting:first.date,meetings:path.map(p=>p.date),next:first.chg_bps,decisions,
-    quarter:quarter.chg_bps,year:year?.chg_bps??null,hike:known?(observation.cut?0:move):null,
+    quarter:quarter?.chg_bps??null,year:year?.chg_bps??null,hike:known?(observation.cut?0:move):null,
     hold:known?100-move:null,cut:known?(observation.cut?move:0):null,
     implied:Object.fromEntries(path.filter(p=>Number.isFinite(p.implied_rate)).map(p=>[p.date,p.implied_rate]))};
 }

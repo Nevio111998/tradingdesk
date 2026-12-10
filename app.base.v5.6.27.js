@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.26';
+const BUILD_VERSION='5.6.27';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -367,7 +367,7 @@ let ratesPreview=null;
 function validRatesRow(r){
  return C.includes(r.code) && validYieldDate(r.day) && validYieldDate(r.meeting) &&
   r.day<=localDate() && r.meeting>=r.day &&
-  (r.year===null || Number.isFinite(r.year)) && ['rate','next','quarter','step'].every(k=>Number.isFinite(r[k])) &&
+  (r.year===null || Number.isFinite(r.year)) && (r.quarter===null || Number.isFinite(r.quarter)) && ['rate','next','step'].every(k=>Number.isFinite(r[k])) &&
   r.step>0 && ([r.hike,r.hold,r.cut].every(n=>n===null) || [r.hike,r.hold,r.cut].every(n=>n>=0&&n<=100) && Math.abs(r.hike+r.hold+r.cut-100)<0.01);
 }
 function pricingMeeting(row,horizon){
@@ -494,6 +494,7 @@ function storePricingImport(row,horizon){
   else delete snapshot.meetingDates;
  }
  if(Number.isFinite(row.rate))snapshot.rate=row.rate;
+ if(row.quarter===null)delete snapshot.quarter;
  for(const [key] of pricingWindows){
   if(!Number.isFinite(row[key]))continue;
   const meeting=key==='next'?row.meeting:pricingMeeting(row,key==='quarter'?'3M':'12M');
@@ -643,7 +644,7 @@ function readRatesFor(doc){
    const week=row.week;
    const comparison=week?horizon+' · '+dateFmt(week.date)+' · '+week.delta+' bp seit '+dateFmt(week.day):'Keine Übernahme ('+(horizon||'Horizont offen')+')';
    valid.push(row);
-   return '<tr>'+[row.code,dateFmt(row.day),dateFmt(row.meeting),row.rate,row.next,row.quarter,row.year??'–',[row.hike,row.hold,row.cut].every(v=>v===null)?pricingProbabilityNote(row.next,row.step):[row.hike,row.hold,row.cut].map(v=>v??'–').join(' / ')+' ('+row.step+' bp)',comparison].map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
+   return '<tr>'+[row.code,dateFmt(row.day),dateFmt(row.meeting),row.rate,row.next,row.quarter??'–',row.year??'–',[row.hike,row.hold,row.cut].every(v=>v===null)?pricingProbabilityNote(row.next,row.step):[row.hike,row.hold,row.cut].map(v=>v??'–').join(' / ')+' ('+row.step+' bp)',comparison].map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
   }).join('');
   ratesPreview={id:doc.id,rows:valid,carry:currentCarry(data.carry)};
   modal('RateProbability · Vorschau','<div style="overflow-x:auto"><table><thead><tr>'+['Währung','Stand','Sitzung','Zins %','Nächste bp','3M bp','12M bp','Hike / Hold / Cut % (Schritt)','Current − 1w ago'].map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+lines+'</tbody></table></div>',
@@ -680,7 +681,7 @@ async function saveRatesPreview(doc){
   series[r.day]={bp:r.next,source,method:'OIS'};
   applyMeetingStand(d,r.meeting,series,r.day);
   Object.assign(d,{bankRate:String(r.rate),bankRateSource:source,bankRateAsOf:r.day,
-   pricing3m:String(r.quarter),pricing3mSource:source,pricing3mAsOf:r.day,pricing3mMethod:'OIS',
+   pricing3m:r.quarter===null?'':String(r.quarter),pricing3mSource:source,pricing3mAsOf:r.day,pricing3mMethod:'OIS',
    probabilityNotice:r.hold===null?pricingProbabilityNote(r.next,r.step):'',probHike:r.hike===null?'':String(r.hike),probHold:r.hold===null?'':String(r.hold),probCut:r.cut===null?'':String(r.cut),probabilityStepBp:r.step});
   if(Number.isFinite(r.year))Object.assign(d,{pricing12m:String(r.year),pricing12mSource:source,pricing12mAsOf:r.day,pricing12mMethod:'OIS'});
  }
