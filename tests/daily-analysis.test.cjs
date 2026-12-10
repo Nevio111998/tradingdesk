@@ -348,3 +348,28 @@ console.log('Daily analysis: 28 pairs, original preservation, dates, metadata, c
  assert.match(app.ratesMoveSize(-2,start,end,points),/Gross · Historie/);
  assert.match(app.ratesMoveSize(1,start,end,points),/Neutral \/ klein · Historie/);
 }
+
+{
+ const runner = vm.createContext({});
+ vm.runInContext(read('rates-addon/read.js'), runner);
+ const bank = {rundate:'2026-12-10', rates:{policy_rate:0}, assumed_move_bps:25,
+  meetings:[{date:'2027-03-18', chg_bps:5}, {date:'2027-06-17', chg_bps:10}]};
+ const row = runner.ratesRow(bank, 'CHF', 'policy_rate');
+ assert.equal(row.quarter, 5);
+ assert.equal(row.quarterApproxDays, 8);
+ assert.equal(row.next, 5);
+ assert.equal(row.year, 10);
+ const desk = runtime();
+ desk.storePricingImport(row, '3M');
+ const history = desk.pricingImportsFrom(desk.state.settings.pricingImports);
+ assert.equal(history.CHF[row.day].quarter.meeting, row.meeting);
+ assert.equal(history.CHF[row.day].quarter.approxDays, 8);
+ assert.match(desk.pricingImportTable({date:row.day}, 'CHF'), /3M-Näherung.*8 Tage/);
+ bank.meetings[0].date = '2027-03-25';
+ assert.equal(runner.ratesRow(bank, 'CHF', 'policy_rate').quarter, null);
+ bank.meetings[0].date = '2027-03-24';
+ assert.equal(runner.ratesRow(bank, 'CHF', 'policy_rate').quarterApproxDays, 14);
+ bank.meetings[0].date = '2027-03-10';
+ bank.meetings[0].chg_bps = 0;
+ assert.equal(runner.ratesRow(bank, 'CHF', 'policy_rate').quarter, 0);
+}

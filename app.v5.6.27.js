@@ -1,8 +1,8 @@
-/* Tradingdesk v5.6.26 add-on: live trade fundamentals, daily meeting-probability deltas and collapsible pair screener. */
+/* Tradingdesk v5.6.27 add-on: live trade fundamentals, daily meeting-probability deltas and collapsible pair screener. */
 'use strict';
 (() => {
-  const ADDON_VERSION='5.6.26';
-  const CORE_VERSION='5.6.26';
+  const ADDON_VERSION='5.6.27';
+  const CORE_VERSION='5.6.27';
   const BANKS={USD:'Federal Reserve',EUR:'Europäische Zentralbank',GBP:'Bank of England',JPY:'Bank of Japan',AUD:'Reserve Bank of Australia',NZD:'Reserve Bank of New Zealand',CAD:'Bank of Canada',CHF:'Schweizerische Nationalbank'};
   let dbPromise=null,timer=null,retryTimer=null,lastSig='';
 
@@ -121,7 +121,7 @@
         ${matrixCard('Zinsmomentum','Relatives Repricing',m.repricing,'support',base,quote,'bp',repricingExtra)}
         ${matrixCard('Zinsmomentum','2Y Δ 1W',m.spreadDelta1,'support',base,quote)}
         ${matrixCard('Zinsmomentum','2Y Δ 2W',m.spreadDelta2,'support',base,quote)}
-        ${matrixCard('Zinsniveau','3M Pricing',m.diff3,'tightening',base,quote)}
+        ${matrixCard('Zinsniveau',['3M Pricing',a.pricing3mNote&&base+' '+a.pricing3mNote,b.pricing3mNote&&quote+' '+b.pricing3mNote].filter(Boolean).join(' · '),m.diff3,'tightening',base,quote)}
         ${matrixCard('Zinsniveau','12M Pricing',m.diff12,'tightening',base,quote)}
         ${matrixCard('Zinsniveau','Real Yield absolut',m.realDiff,'level',base,quote)}
       </div>
@@ -164,7 +164,7 @@
       const old=document.getElementById('trade-fundamentals-v5611');if(old)old.remove();
       if(existing)existing.replaceWith(node);else target.appendChild(node);
       lastSig=sig;
-    }catch(err){console.warn('v5.6.26 fundamentals add-on:',err)}
+    }catch(err){console.warn('v5.6.27 fundamentals add-on:',err)}
   }
 
   function patchProbabilityLabels(){
