@@ -384,7 +384,11 @@ function pricingMeeting(row,horizon){
   const cutoff=target.toISOString().slice(0,10);
   meeting=row.meetings.filter(d=>validYieldDate(d)&&d<=cutoff).sort().pop();
  }
+ if(!meeting && normalized==='3m' && row.quarterApproxDays>0)return row.meeting;
  return meeting;
+}
+function quarterNote(days,meeting){
+ return Number.isInteger(days)&&days>0&&days<=14&&validYieldDate(meeting)?'3M-Näherung · '+dateFmt(meeting)+' · '+days+' Tage nach dem 3M-Stichtag':'';
 }
 function weeklyCurveImport(row,horizon){
  const date=pricingMeeting(row,horizon),live=row.implied?.[date];
@@ -499,6 +503,7 @@ function storePricingImport(row,horizon){
   if(!Number.isFinite(row[key]))continue;
   const meeting=key==='next'?row.meeting:pricingMeeting(row,key==='quarter'?'3M':'12M');
   const point={bp:row[key],meeting:meeting||null};
+  if(key==='quarter' && row.quarterApproxDays>0)point.approxDays=row.quarterApproxDays;
   snapshot[key]=point;
  }
  if(row.week && row.week.horizon===horizon && Number.isFinite(row.week.delta)){
@@ -527,7 +532,7 @@ function pricingImportsFrom(...sources){
     if(!Number.isFinite(p?.bp)||(p.meeting!==null&&!validYieldDate(p.meeting)))continue;
     const days=history[c]??={};
     if(key==='selected' && typeof p.horizon!=='string')continue;
-    (days[day]??={})[key]={bp:p.bp,meeting:p.meeting,...(key==='selected'?{horizon:p.horizon}:{})};
+    (days[day]??={})[key]={bp:p.bp,meeting:p.meeting,...(key==='quarter'&&quarterNote(p.approxDays,p.meeting)?{approxDays:p.approxDays}:{}),...(key==='selected'?{horizon:p.horizon}:{})};
    }
   }
  }
@@ -606,10 +611,10 @@ function pricingImportTable(m,c){
    const suffix=old && key==='selected' && old.horizon!==horizon?' ('+esc(old.horizon)+')':'';
    const delta=point && old?change(point,key,date):'';
    return '<td><span class="pricing-mobile-label">'+title+(date?' · '+dateFmt(date):'')+'</span>'+
-    (old?pricingBpHtml(old.bp)+suffix:'–')+(delta?'<small>'+delta+'</small>':'')+'</td>';
+    (old?pricingBpHtml(old.bp)+suffix+(old.approxDays?'<small>'+esc(quarterNote(old.approxDays,old.meeting))+'</small>':''):'–')+(delta?'<small>'+delta+'</small>':'')+'</td>';
   }
   return '<tr><th scope="row">'+esc(label)+'</th><td class="pricing-now"><span class="pricing-mobile-label">Aktuell</span>'+
-   (point?pricingBpHtml(point.bp):'–')+'</td>'+comparison(prior,previous,'Letzter Stand')+comparison(localWeek,week,'Vorwoche')+'</tr>';
+   (point?pricingBpHtml(point.bp)+(point.approxDays?'<small>'+esc(quarterNote(point.approxDays,point.meeting))+'</small>':''):'–')+'</td>'+comparison(prior,previous,'Letzter Stand')+comparison(localWeek,week,'Vorwoche')+'</tr>';
  }).join('');
  function column(label,date){
   return '<th scope="col">'+label+(date?'<small>'+dateFmt(date)+'</small>':'')+'</th>';
@@ -644,7 +649,7 @@ function readRatesFor(doc){
    const week=row.week;
    const comparison=week?horizon+' · '+dateFmt(week.date)+' · '+week.delta+' bp seit '+dateFmt(week.day):'Keine Übernahme ('+(horizon||'Horizont offen')+')';
    valid.push(row);
-   return '<tr>'+[row.code,dateFmt(row.day),dateFmt(row.meeting),row.rate,row.next,row.quarter??'–',row.year??'–',[row.hike,row.hold,row.cut].every(v=>v===null)?pricingProbabilityNote(row.next,row.step):[row.hike,row.hold,row.cut].map(v=>v??'–').join(' / ')+' ('+row.step+' bp)',comparison].map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
+   return '<tr>'+[row.code,dateFmt(row.day),dateFmt(row.meeting),row.rate,row.next,row.quarterApproxDays?row.quarter+' bp · '+quarterNote(row.quarterApproxDays,row.meeting):row.quarter??'–',row.year??'–',[row.hike,row.hold,row.cut].every(v=>v===null)?pricingProbabilityNote(row.next,row.step):[row.hike,row.hold,row.cut].map(v=>v??'–').join(' / ')+' ('+row.step+' bp)',comparison].map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
   }).join('');
   ratesPreview={id:doc.id,rows:valid,carry:currentCarry(data.carry)};
   modal('RateProbability · Vorschau','<div style="overflow-x:auto"><table><thead><tr>'+['Währung','Stand','Sitzung','Zins %','Nächste bp','3M bp','12M bp','Hike / Hold / Cut % (Schritt)','Current − 1w ago'].map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+lines+'</tbody></table></div>',
@@ -681,7 +686,7 @@ async function saveRatesPreview(doc){
   series[r.day]={bp:r.next,source,method:'OIS'};
   applyMeetingStand(d,r.meeting,series,r.day);
   Object.assign(d,{bankRate:String(r.rate),bankRateSource:source,bankRateAsOf:r.day,
-   pricing3m:r.quarter===null?'':String(r.quarter),pricing3mSource:source,pricing3mAsOf:r.day,pricing3mMethod:'OIS',
+   pricing3m:r.quarter===null?'':String(r.quarter),pricing3mNote:quarterNote(r.quarterApproxDays,r.meeting),pricing3mSource:source,pricing3mAsOf:r.day,pricing3mMethod:'OIS',
    probabilityNotice:r.hold===null?pricingProbabilityNote(r.next,r.step):'',probHike:r.hike===null?'':String(r.hike),probHold:r.hold===null?'':String(r.hold),probCut:r.cut===null?'':String(r.cut),probabilityStepBp:r.step});
   if(Number.isFinite(r.year))Object.assign(d,{pricing12m:String(r.year),pricing12mSource:source,pricing12mAsOf:r.day,pricing12mMethod:'OIS'});
  }
@@ -1002,7 +1007,7 @@ function pairRatesHistory(m,pair,fullSeries=false){
     if(!Number.isFinite(baseRate)||!Number.isFinite(quoteRate))return null;
     value+=(baseRate-quoteRate)*100;
    }
-   if(key==='next'||key==='quarter'||key==='year')return {day,value,ref,baseBp:l.bp,quoteBp:r.bp};
+   if(key==='next'||key==='quarter'||key==='year')return {day,value,ref,baseBp:l.bp,quoteBp:r.bp,...(l.approxDays||r.approxDays?{approxNote:[[base,l],[quote,r]].filter(([,p])=>p.approxDays).map(([c,p])=>c+' '+quarterNote(p.approxDays,p.meeting)).join(' · ')}:{})};
    return {day,value,ref,horizon:k==='selected'?l.horizon:''};
   }
   return Number.isFinite(value)?{day,value,ref}:null;
@@ -1027,7 +1032,7 @@ function pairHistoryHtml(pair,rows,caption){
     }
    }
    return '<td'+(!i?' class="pricing-now"':'')+'><span class="pricing-mobile-label">'+title+'</span>'+
-    (p?pricingBpHtml(p.value)+'<small>'+esc(dateFmt(p.day))+'</small>':'–')+(delta?'<small>'+delta+'</small>':'')+'</td>';
+    (p?pricingBpHtml(p.value)+(p.approxNote?'<small>'+esc(p.approxNote)+'</small>':'')+'<small>'+esc(dateFmt(p.day))+'</small>':'–')+(delta?'<small>'+delta+'</small>':'')+'</td>';
   }).join('');
   return '<tr><th scope="row">'+esc(label)+(points[0]?.horizon?' · '+esc(points[0].horizon):'')+'</th>'+cells+'</tr>';
  }).join('');
@@ -1858,7 +1863,7 @@ function pairRatesMatrixHtml(m,p){
       v===null?r.issues.join('; '):'Aktueller Leitzins-Spread ('+signed(r.currentSpread,1)+' bp) + '+h+'-Pricing-Differential ('+signed(r.pricingDifferential,1)+' bp)'];
   };
   const rows=[
-    row('3M-Pricing-Differential',diff3,'tightening','Base Pricing − Quote Pricing; relative erwartete Straffung, keine automatische Trade-Bestätigung',p3.issues),
+    row(['3M-Pricing-Differential',a?.pricing3mNote,b?.pricing3mNote].filter(Boolean).join(' · '),diff3,'tightening','Base Pricing − Quote Pricing; relative erwartete Straffung, keine automatische Trade-Bestätigung',p3.issues),
     row('12M-Pricing-Differential',diff12,'tightening','Base Pricing − Quote Pricing über 12M',p12.issues),
     ['Relatives Repricing ggü. Vorwoche',repriceText,...(reprice===null?['Nicht berechnet','neutral']:repriceLabel),
       repriceResult.source==='manual'?'Manuell begründet: '+repriceResult.reason+'; automatische Berechnung nicht möglich: '+repriceResult.issues.join('; '):reprice===null?repriceResult.issues.join('; '):'Base Wochenänderung − Quote Wochenänderung ('+repriceResult.horizon+'); '+'automatisch berechnet'],

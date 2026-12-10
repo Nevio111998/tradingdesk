@@ -27,7 +27,10 @@ function ratesRow(bank,code,rateField){
   const first=path[0];
   if(!first)return error;
   const horizon=n=>path.filter(p=>p.date<=ratesHorizon(day,n)).at(-1);
-  const quarter=horizon(3),year=horizon(12);
+  const exactQuarter=horizon(3),year=horizon(12);
+  const gap=(Date.parse(first.date)-Date.parse(ratesHorizon(day,3)))/86400000;
+  const quarterApproxDays=!exactQuarter && gap>0 && gap<=14 ? gap : 0;
+  const quarter=exactQuarter || (quarterApproxDays ? first : null);
   const decisions=Object.fromEntries(path.map(p=>{
     const point={bp:p.chg_bps};
     if(Number.isFinite(p.prob_pct)&&Math.abs(p.prob_pct)<=100&&typeof p.prob_is_cut==='boolean'){
@@ -39,7 +42,7 @@ function ratesRow(bank,code,rateField){
   const move=Math.abs(first.chg_bps)<=step?observation.prob:null;
   const known=Number.isFinite(move);
   return {code,day,rate,step,meeting:first.date,meetings:path.map(p=>p.date),next:first.chg_bps,decisions,
-    quarter:quarter?.chg_bps??null,year:year?.chg_bps??null,hike:known?(observation.cut?0:move):null,
+    quarterApproxDays,quarter:quarter?.chg_bps??null,year:year?.chg_bps??null,hike:known?(observation.cut?0:move):null,
     hold:known?100-move:null,cut:known?(observation.cut?move:0):null,
     implied:Object.fromEntries(path.filter(p=>Number.isFinite(p.implied_rate)).map(p=>[p.date,p.implied_rate]))};
 }

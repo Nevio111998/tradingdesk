@@ -121,7 +121,7 @@
         ${matrixCard('Zinsmomentum','Relatives Repricing',m.repricing,'support',base,quote,'bp',repricingExtra)}
         ${matrixCard('Zinsmomentum','2Y Δ 1W',m.spreadDelta1,'support',base,quote)}
         ${matrixCard('Zinsmomentum','2Y Δ 2W',m.spreadDelta2,'support',base,quote)}
-        ${matrixCard('Zinsniveau','3M Pricing',m.diff3,'tightening',base,quote)}
+        ${matrixCard('Zinsniveau',['3M Pricing',a.pricing3mNote&&base+' '+a.pricing3mNote,b.pricing3mNote&&quote+' '+b.pricing3mNote].filter(Boolean).join(' · '),m.diff3,'tightening',base,quote)}
         ${matrixCard('Zinsniveau','12M Pricing',m.diff12,'tightening',base,quote)}
         ${matrixCard('Zinsniveau','Real Yield absolut',m.realDiff,'level',base,quote)}
       </div>
