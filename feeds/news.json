@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T09:56:36.890578Z",
+  "generatedAt": "2026-12-13T02:03:57.424495Z",
   "sources": [
     {
       "id": "fed",
       "name": "Federal Reserve",
       "url": "https://www.federalreserve.gov/newsevents.htm",
       "feedUrl": "https://www.federalreserve.gov/feeds/press_all.xml",
-      "checkedAt": "2026-12-12T09:56:36.890578Z",
-      "lastSuccessAt": "2026-12-12T09:56:36.890578Z",
+      "checkedAt": "2026-12-13T02:03:57.424495Z",
+      "lastSuccessAt": "2026-12-13T02:03:57.424495Z",
       "status": "ok"
     },
     {
@@ -16,8 +16,8 @@
       "name": "EZB",
       "url": "https://www.ecb.europa.eu/press/html/index.en.html",
       "feedUrl": "https://www.ecb.europa.eu/rss/press.html",
-      "checkedAt": "2026-12-12T09:56:36.890578Z",
-      "lastSuccessAt": "2026-12-12T09:56:36.890578Z",
+      "checkedAt": "2026-12-13T02:03:57.424495Z",
+      "lastSuccessAt": "2026-12-13T02:03:57.424495Z",
       "status": "ok"
     },
     {
@@ -25,8 +25,8 @@
       "name": "Bank of England",
       "url": "https://www.bankofengland.co.uk/news",
       "feedUrl": "https://www.bankofengland.co.uk/rss/news",
-      "checkedAt": "2026-12-12T09:56:36.890578Z",
-      "lastSuccessAt": "2026-12-12T09:56:36.890578Z",
+      "checkedAt": "2026-12-13T02:03:57.424495Z",
+      "lastSuccessAt": "2026-12-13T02:03:57.424495Z",
       "status": "ok"
     },
     {
@@ -34,17 +34,18 @@
       "name": "Bank of Japan",
       "url": "https://www.boj.or.jp/en/whatsnew/",
       "feedUrl": "https://www.boj.or.jp/en/rss/whatsnew.xml",
-      "checkedAt": "2026-12-12T09:56:36.890578Z",
+      "checkedAt": "2026-12-13T02:03:57.424495Z",
       "lastSuccessAt": "2026-12-12T09:56:36.890578Z",
-      "status": "ok"
+      "status": "unavailable",
+      "error": "Abruf nicht verfügbar"
     },
     {
       "id": "rba",
       "name": "Reserve Bank of Australia",
       "url": "https://www.rba.gov.au/media-releases/",
       "feedUrl": "https://www.rba.gov.au/rss/rss-cb-media-releases.xml",
-      "checkedAt": "2026-12-12T09:56:36.890578Z",
-      "lastSuccessAt": "2026-12-12T09:56:36.890578Z",
+      "checkedAt": "2026-12-13T02:03:57.424495Z",
+      "lastSuccessAt": "2026-12-13T02:03:57.424495Z",
       "status": "ok"
     },
     {
@@ -52,8 +53,8 @@
       "name": "Reserve Bank of New Zealand",
       "url": "https://www.rbnz.govt.nz/news-and-events",
       "feedUrl": "https://www.rbnz.govt.nz/feeds/news",
-      "checkedAt": "2026-12-12T09:56:36.890578Z",
-      "lastSuccessAt": "2026-12-12T09:56:36.890578Z",
+      "checkedAt": "2026-12-13T02:03:57.424495Z",
+      "lastSuccessAt": "2026-12-13T02:03:57.424495Z",
       "status": "ok"
     },
     {
@@ -61,8 +62,8 @@
       "name": "Bank of Canada",
       "url": "https://www.bankofcanada.ca/press/",
       "feedUrl": "https://www.bankofcanada.ca/feed/",
-      "checkedAt": "2026-12-12T09:56:36.890578Z",
-      "lastSuccessAt": "2026-12-12T09:56:36.890578Z",
+      "checkedAt": "2026-12-13T02:03:57.424495Z",
+      "lastSuccessAt": "2026-12-13T02:03:57.424495Z",
       "status": "ok"
     },
     {
@@ -70,8 +71,8 @@
       "name": "Schweizerische Nationalbank",
       "url": "https://www.snb.ch/en/news-publications",
       "feedUrl": "https://www.snb.ch/public/rss/en/mopo",
-      "checkedAt": "2026-12-12T09:56:36.890578Z",
-      "lastSuccessAt": "2026-12-12T09:56:36.890578Z",
+      "checkedAt": "2026-12-13T02:03:57.424495Z",
+      "lastSuccessAt": "2026-12-13T02:03:57.424495Z",
       "status": "ok"
     },
     {
@@ -79,8 +80,8 @@
       "name": "BBC Business",
       "url": "https://www.bbc.com/news/business",
       "feedUrl": "https://feeds.bbci.co.uk/news/business/rss.xml",
-      "checkedAt": "2026-12-12T09:56:36.890578Z",
-      "lastSuccessAt": "2026-12-12T09:56:36.890578Z",
+      "checkedAt": "2026-12-13T02:03:57.424495Z",
+      "lastSuccessAt": "2026-12-13T02:03:57.424495Z",
       "status": "ok"
     },
     {
@@ -88,12 +89,182 @@
       "name": "BBC World",
       "url": "https://www.bbc.com/news/world",
       "feedUrl": "https://feeds.bbci.co.uk/news/world/rss.xml",
-      "checkedAt": "2026-12-12T09:56:36.890578Z",
-      "lastSuccessAt": "2026-12-12T09:56:36.890578Z",
+      "checkedAt": "2026-12-13T02:03:57.424495Z",
+      "lastSuccessAt": "2026-12-13T02:03:57.424495Z",
       "status": "ok"
     }
   ],
   "items": [
+    {
+      "id": "a5f13ae39835f65a2e78b087",
+      "title": "It was never my intention to be patriarchal': Karan Johar on Kabhi Khushi Kabhie Gham at 25",
+      "url": "https://www.bbc.co.uk/news/articles/cm8682d68nl6o?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-13T00:33:20Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "19bc1501153085516af1b5a2",
+      "title": "Family of slain chef Liang Jie Cai calls for unity as rallies honour him across US",
+      "url": "https://www.bbc.co.uk/news/articles/c9n70n1j32m6o?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-13T00:13:23Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "2c79a68c8c5de59c7c3b521d",
+      "title": "500 applications and no luck: A top student's battle to find a job in China",
+      "url": "https://www.bbc.co.uk/news/articles/crwy4kgk9q32o?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-12T22:59:55Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "3e5905856a4b1c21e3fbc1ab",
+      "title": "Blast at Serbia explosives factory kills 11 and injures more than 1,700",
+      "url": "https://www.bbc.co.uk/news/articles/c6vg2xje8mz2o?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-12T21:08:28Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "b3368552e6ac8c4678e8b659",
+      "title": "Serbia explosion survivors describe waking to screams and blasts rocking homes",
+      "url": "https://www.bbc.co.uk/news/articles/crjeqjz25z27o?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-12T19:36:43Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "8d645032e189785d87c655cd",
+      "title": "Belgium's prime minister resigns after failed budget negotiations",
+      "url": "https://www.bbc.co.uk/news/articles/c9772g3v4ng6o?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-12T19:03:04Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "ca87558896d427adb8536ce8",
+      "title": "Senate passes funding bill to avert US government shutdown",
+      "url": "https://www.bbc.co.uk/news/articles/cwj0538ngd21o?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-12T18:35:31Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "d20510b778b486d61567c452",
+      "title": "'Almost apocalyptic scenes': BBC reporter at the scene of Serbian blast",
+      "url": "https://www.bbc.co.uk/news/videos/cwj3k6vd008jo?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-12T17:59:21Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "965922785f88724e1a57ce68",
+      "title": "One person killed in 'targeted attack on Muslim community' at Milwaukee mosque",
+      "url": "https://www.bbc.co.uk/news/articles/cq4gnd3v81dro?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-12T14:21:38Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "cdd37e6f9873bb221b5ea220",
+      "title": "Ex-Catalan president renews independence call after returning to Spain from exile",
+      "url": "https://www.bbc.co.uk/news/articles/cjr4g9q5k1eko?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-12T13:56:31Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "324c403773b102aaabeacc26",
+      "title": "Gaza doctors save baby delivered from mother killed in Israeli air strike",
+      "url": "https://www.bbc.co.uk/news/articles/c6y4jkvm2lkvo?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-12T12:44:39Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "896a178419f20f3c97ca4905",
+      "title": "'It's a catastrophe': Moment blast rips through Serbia explosives factory",
+      "url": "https://www.bbc.co.uk/news/videos/c9772gv4elk3o?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-12T11:33:13Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "d3d12ce9908fa365c220fe84",
+      "title": "Ryanair and Jet2 hit by data breach on 575,000 passengers",
+      "url": "https://www.bbc.co.uk/news/articles/cwgkl47djn35o?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-business",
+      "source": "BBC Business",
+      "publishedAt": "2026-12-12T11:14:55Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik",
+        "Konjunktur"
+      ]
+    },
     {
       "id": "24408815bed2dfeaee633c0a",
       "title": "Free kids' Christmas events at 'challenging time'",
@@ -101,7 +272,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-12T09:17:46Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -114,7 +285,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-12T09:07:35Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -127,23 +298,24 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-12T07:42:08Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
       ]
     },
     {
-      "id": "d3d12ce9908fa365c220fe84",
-      "title": "Ryanair and Jet2 hit by data breach on 575,000 passengers",
-      "url": "https://www.bbc.co.uk/news/articles/cwgkl47djn35o?at_medium=RSS&at_campaign=rss",
+      "id": "7537fdd6ab01ce6125447056",
+      "title": "Lego owner set to take over UK theme park giant",
+      "url": "https://www.bbc.co.uk/news/articles/cmn50nrwykewo?at_medium=RSS&at_campaign=rss",
       "sourceId": "bbc-business",
       "source": "BBC Business",
-      "publishedAt": "2026-12-12T07:37:42Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [],
+      "publishedAt": "2026-12-12T07:25:38Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
+      "currencies": [
+        "GBP"
+      ],
       "topics": [
-        "Geopolitik",
         "Konjunktur"
       ]
     },
@@ -154,7 +326,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-12T07:05:58Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -167,7 +339,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-12T07:05:38Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -180,23 +352,10 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-12T06:02:14Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
-      "topics": [
-        "Geopolitik"
-      ]
-    },
-    {
-      "id": "ca87558896d427adb8536ce8",
-      "title": "Senate passes funding bill to avert US government shutdown",
-      "url": "https://www.bbc.co.uk/news/articles/cwj0538ngd21o?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-12T03:54:14Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [],
       "topics": [
         "Geopolitik"
       ]
@@ -208,24 +367,11 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-12T03:26:49Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik",
         "Rohstoffe"
-      ]
-    },
-    {
-      "id": "965922785f88724e1a57ce68",
-      "title": "One person killed in 'targeted attack on Muslim community' at Milwaukee mosque",
-      "url": "https://www.bbc.co.uk/news/articles/cq4gnd3v81dro?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-12T01:25:30Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [],
-      "topics": [
-        "Geopolitik"
       ]
     },
     {
@@ -235,7 +381,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-12T00:32:35Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -248,7 +394,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T23:37:14Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "CAD"
       ],
@@ -263,7 +409,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T23:09:01Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -276,23 +422,10 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T21:49:15Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
-      ]
-    },
-    {
-      "id": "e59bede90fe8c00e9c5e4e82",
-      "title": "Harry, Meghan and ex-PMs' passports appear to have been exposed in breach",
-      "url": "https://www.bbc.co.uk/news/articles/c3n0lvylpgevo?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-11T20:56:01Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [],
-      "topics": [
-        "Geopolitik"
       ]
     },
     {
@@ -302,7 +435,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T19:32:10Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -317,7 +450,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T18:56:18Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -330,7 +463,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T17:48:41Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -345,7 +478,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T17:03:26Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -358,7 +491,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T16:43:48Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -371,7 +504,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-11T16:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -386,7 +519,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T15:11:21Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -402,7 +535,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T13:53:36Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik",
@@ -417,7 +550,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T13:47:05Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -430,23 +563,10 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T13:44:53Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
-      ]
-    },
-    {
-      "id": "a613cf51e49d482a36131663",
-      "title": "Lyse Doucet: Ousted and in opposition, Netanyahu is already plotting his comeback",
-      "url": "https://www.bbc.co.uk/news/articles/cxr5gjy349nmo?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-11T13:18:53Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [],
-      "topics": [
-        "Geopolitik"
       ]
     },
     {
@@ -456,7 +576,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T12:32:25Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "JPY"
       ],
@@ -471,25 +591,10 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T12:29:12Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
-      ]
-    },
-    {
-      "id": "1404fd2528955dc1cd99d7e8",
-      "title": "Trump congratulates new Israeli PM Eisenkot, as Netanyahu vows to fight on",
-      "url": "https://www.bbc.co.uk/news/articles/cvj6lg1nk2p2o?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-11T11:40:39Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [
-        "USD"
-      ],
-      "topics": [
-        "Geopolitik"
       ]
     },
     {
@@ -499,7 +604,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T11:15:53Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -512,7 +617,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T10:07:51Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -527,7 +632,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-11T10:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -542,7 +647,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T09:45:23Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -555,7 +660,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T08:58:59Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -568,7 +673,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T06:20:05Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -596,7 +701,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T04:44:15Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -609,7 +714,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T01:34:21Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -622,7 +727,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T00:57:03Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -635,7 +740,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-11T00:42:04Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -648,7 +753,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T00:02:31Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -661,36 +766,10 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T00:01:36Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
-      ]
-    },
-    {
-      "id": "ef40cdfebef044712f3ec71a",
-      "title": "'We don't need cowardly public figures': China celebrities urged to condemn killing of New York chef",
-      "url": "https://www.bbc.co.uk/news/articles/c8vg2e9znv1go?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-10T23:43:05Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [],
-      "topics": [
-        "Geopolitik"
-      ]
-    },
-    {
-      "id": "5826dd277e5b5c59a55e63d0",
-      "title": "Men posing as hockey players for US visas admit never playing hockey, Pakistan police say",
-      "url": "https://www.bbc.co.uk/news/articles/cmwy50qyqydzo?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-10T22:23:13Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [],
-      "topics": [
-        "Geopolitik"
       ]
     },
     {
@@ -700,20 +779,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-10T22:12:55Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [],
-      "topics": [
-        "Geopolitik"
-      ]
-    },
-    {
-      "id": "0f3cefb3748ab584b62401c6",
-      "title": "Buyer of Princess Diana's $5.8m 'revenge dress' revealed",
-      "url": "https://www.bbc.co.uk/news/articles/c3x29kng1j7vo?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-10T21:05:53Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -726,40 +792,10 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T19:49:11Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
-      ]
-    },
-    {
-      "id": "38ff8f972a1dc87d361a3181",
-      "title": "President Trump is now an FBI Special Agent. What does that mean?",
-      "url": "https://www.bbc.co.uk/news/videos/c61k9yw283veo?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-10T18:59:39Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [
-        "USD"
-      ],
-      "topics": [
-        "Geopolitik"
-      ]
-    },
-    {
-      "id": "e3cbb0a81d1ae18c9b884e9e",
-      "title": "Canada has been quietly building its first ever foreign spy service, Carney says",
-      "url": "https://www.bbc.co.uk/news/articles/cmqj51yddq10o?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-10T18:01:01Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [
-        "CAD"
-      ],
-      "topics": [
-        "Geopolitik"
       ]
     },
     {
@@ -769,7 +805,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-10T16:45:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -784,7 +820,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T15:32:07Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -797,7 +833,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T14:54:14Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -810,7 +846,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T14:37:50Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -823,7 +859,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T14:17:21Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -838,7 +874,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T13:26:22Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Geopolitik",
@@ -852,7 +888,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T12:48:14Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -865,7 +901,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T12:03:26Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -878,7 +914,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-12-10T11:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "NZD"
       ],
@@ -893,7 +929,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T10:10:25Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -906,7 +942,7 @@
       "sourceId": "snb",
       "source": "Schweizerische Nationalbank",
       "publishedAt": "2026-12-10T08:30:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "CHF"
       ],
@@ -921,7 +957,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T08:18:07Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -934,7 +970,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T07:44:17Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -962,7 +998,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-10T07:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -977,7 +1013,7 @@
       "sourceId": "rba",
       "source": "Reserve Bank of Australia",
       "publishedAt": "2026-12-10T05:45:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "AUD"
       ],
@@ -1022,7 +1058,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T00:00:10Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1050,7 +1086,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-09T23:05:22Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1063,7 +1099,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-09T21:05:59Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -1079,7 +1115,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-09T21:02:37Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -1089,27 +1125,13 @@
       ]
     },
     {
-      "id": "505938985f46da939780e69f",
-      "title": "NI numbers and account information stolen in Hargreaves Lansdown cyber-attack",
-      "url": "https://www.bbc.co.uk/news/articles/c6vg2zw3z7wqo?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-business",
-      "source": "BBC Business",
-      "publishedAt": "2026-12-09T19:19:54Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [],
-      "topics": [
-        "Geopolitik",
-        "Konjunktur"
-      ]
-    },
-    {
       "id": "6c82dcd614ef4a94af0eaa68",
       "title": "Why the US central bank has raised interest rates despite Trump's call for cuts",
       "url": "https://www.bbc.co.uk/news/videos/c64gn41vw8k9o?at_medium=RSS&at_campaign=rss",
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-09T19:12:42Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -1125,7 +1147,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-09T19:05:08Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1138,7 +1160,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-09T19:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -1153,7 +1175,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-09T19:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -1169,7 +1191,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-09T17:30:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1184,7 +1206,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-09T15:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -1199,7 +1221,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-09T14:56:28Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1212,7 +1234,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-09T14:44:10Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1225,7 +1247,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-12-09T11:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "NZD"
       ],
@@ -1255,7 +1277,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-09T00:00:08Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1283,7 +1305,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-12-08T11:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "NZD"
       ],
@@ -1298,7 +1320,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-08T07:30:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1343,7 +1365,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-07T08:30:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -1433,7 +1455,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-04T21:30:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -1448,7 +1470,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-04T13:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1464,7 +1486,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-04T12:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -1479,7 +1501,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-04T08:15:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1510,7 +1532,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-04T00:14:54Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1523,7 +1545,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-03T00:08:05Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1551,7 +1573,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-02T17:30:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1566,7 +1588,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-02T16:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1581,7 +1603,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-02T15:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1596,7 +1618,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-02T09:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1611,7 +1633,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-02T08:40:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1671,7 +1693,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-02T00:49:42Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1714,7 +1736,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-01T21:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -1729,7 +1751,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-01T13:17:16Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -1744,7 +1766,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-01T08:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1804,7 +1826,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-11-30T14:30:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1820,7 +1842,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-11-30T10:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1835,7 +1857,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-30T09:30:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -1880,7 +1902,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-11-30T00:20:52Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1893,7 +1915,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-11-28T08:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1908,7 +1930,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-11-27T14:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "EUR"
       ],
@@ -1938,7 +1960,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-11-27T00:02:19Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1951,7 +1973,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-26T15:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -1966,7 +1988,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-26T12:49:47Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -1981,7 +2003,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-26T10:30:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -1996,7 +2018,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-11-26T00:01:37Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -2009,7 +2031,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-11-25T20:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -2024,7 +2046,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-11-25T20:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -2039,7 +2061,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-25T10:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -2100,7 +2122,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-11-25T00:34:05Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -2143,7 +2165,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-11-24T19:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -2158,7 +2180,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-24T16:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -2173,7 +2195,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-11-24T11:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "NZD"
       ],
@@ -2188,7 +2210,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-11-24T00:01:04Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -2216,7 +2238,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-11-23T11:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "NZD"
       ],
@@ -2232,7 +2254,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-23T10:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -2247,7 +2269,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-11-23T00:08:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -2260,7 +2282,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-11-20T21:15:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -2275,7 +2297,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-11-20T15:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -2290,7 +2312,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-11-20T07:32:19Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -2319,7 +2341,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-11-19T16:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -2334,7 +2356,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-19T08:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -2349,7 +2371,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-19T07:30:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
       ],
@@ -2379,7 +2401,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-11-18T19:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -2394,7 +2416,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-11-18T11:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "NZD"
       ],
@@ -2425,7 +2447,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-11-16T11:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "NZD"
       ],
@@ -2471,7 +2493,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-11-13T21:15:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "USD"
       ],
@@ -2486,54 +2508,9 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-13T09:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
+      "fetchedAt": "2026-12-13T02:03:57.424495Z",
       "currencies": [
         "GBP"
-      ],
-      "topics": [
-        "Zentralbanken"
-      ]
-    },
-    {
-      "id": "1ee6867cdbb6f3c3818c41cf",
-      "title": "Federal Reserve Board announces pricing, effective January 1, 2027, for payment services the Federal Reserve Banks provide to banks and credit unions, and changes to streamline and adjust their check services",
-      "url": "https://www.federalreserve.gov/newsevents/pressreleases/other20261112a.htm",
-      "sourceId": "fed",
-      "source": "Federal Reserve",
-      "publishedAt": "2026-11-12T18:30:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [
-        "USD"
-      ],
-      "topics": [
-        "Zentralbanken"
-      ]
-    },
-    {
-      "id": "87a784bdd6110f05671301f1",
-      "title": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027",
-      "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm",
-      "sourceId": "fed",
-      "source": "Federal Reserve",
-      "publishedAt": "2026-11-12T17:45:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [
-        "USD"
-      ],
-      "topics": [
-        "Zentralbanken"
-      ]
-    },
-    {
-      "id": "e589a1e1c99ea10e62c21fe5",
-      "title": "Federal Reserve Board issues enforcement action with former employee of United Community Bank",
-      "url": "https://www.federalreserve.gov/newsevents/pressreleases/enforcement20261112a.htm",
-      "sourceId": "fed",
-      "source": "Federal Reserve",
-      "publishedAt": "2026-11-12T16:00:00Z",
-      "fetchedAt": "2026-12-12T09:56:36.890578Z",
-      "currencies": [
-        "USD"
       ],
       "topics": [
         "Zentralbanken"
