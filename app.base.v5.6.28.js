@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.27';
+const BUILD_VERSION='5.6.28';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -106,6 +106,7 @@ function dailyMacroCopy(source,date){
  for(const code of C){
   const prior=source.currencies?.[code]||{},target=copy.currencies[code]||(copy.currencies[code]={});
   if(state.settings.pricingImports?.[code]?.[prior.bankRateAsOf]?.prob)continue;
+  if(target.probPreviousDay)delete target.probPreviousDay;
   for(const [comparison,current] of [['probHikeChange','probHike'],['probHoldChange','probHold'],['probCutChange','probCut']])target[comparison]=prior[current]??'';
  }
 
@@ -364,24 +365,53 @@ function meetingWeek(m,code){
  return {delta:current.bp-previous.bp,previous,current};
 }
 let ratesPreview=null;
+// Validate the extension payload before any part of a currency is committed.
+function ratesRowError(r){
+ if(!validRatesRow(r))return 'Ungültiges Datum, Zins oder Wahrscheinlichkeit.';
+ const dates=r.meetings;
+ if(!r.decisions)return 'Sitzungsdaten fehlen. Bitte Add-on 2.2.2 verwenden.';
+ if(!Array.isArray(dates)||dates[0]!==r.meeting||dates.some((d,i)=>
+  !validYieldDate(d)||(i>0&&dates[i-1]>=d)||!Number.isFinite(r.decisions?.[d]?.bp))){
+  return 'Sitzungspfad fehlt, ist doppelt oder ungeordnet.';
+ }
+ if(r.decisions[r.meeting].bp!==r.next)return 'Abweichendes Pricing der nächsten Sitzung.';
+ for(const [day,point] of Object.entries(r.decisions)){
+  if(!dates.includes(day) || (point.prob!==undefined && (!Number.isFinite(point.prob)||point.prob<0||point.prob>100||typeof point.cut!=='boolean')))return 'Ungültige Sitzungsdaten.';
+ }
+ const first=r.decisions[r.meeting];
+ if(first.prob!==undefined&&Math.abs(r.next)<=r.step){
+  const expected=[first.cut?0:first.prob,100-first.prob,first.cut?first.prob:0];
+  if([r.hike,r.hold,r.cut].some((v,i)=>v!==expected[i]))return 'Wahrscheinlichkeiten passen nicht zur Sitzung.';
+ }else if([r.hike,r.hold,r.cut].some(v=>v!==null))return 'Nicht belegte Wahrscheinlichkeiten.';
+ if(!r.implied||Object.entries(r.implied).some(([d,v])=>!dates.includes(d)||!Number.isFinite(v)))return 'Ungültiger impliziter Zinspfad.';
+ const exact=pricingMeeting({...r,quarterApproxDays:0},'3M');
+ const gap=(Date.parse(r.meeting)-Date.parse(pricingCutoff(r.day,3)))/86400000;
+ if(r.quarterApproxDays && (exact||gap!==r.quarterApproxDays||gap>14||gap<1))return 'Ungültige 3M-Näherung.';
+ for(const [h,key] of [['3M','quarter'],['12M','year']]){
+  const date=pricingMeeting(r,h);
+  if((date?r.decisions[date].bp:null)!==r[key])return h+' passt nicht zum Sitzungspfad.';
+ }
+ return '';
+}
 function validRatesRow(r){
  return C.includes(r.code) && validYieldDate(r.day) && validYieldDate(r.meeting) &&
   r.day<=localDate() && r.meeting>=r.day &&
   (r.year===null || Number.isFinite(r.year)) && (r.quarter===null || Number.isFinite(r.quarter)) && ['rate','next','step'].every(k=>Number.isFinite(r[k])) &&
-  r.step>0 && ([r.hike,r.hold,r.cut].every(n=>n===null) || [r.hike,r.hold,r.cut].every(n=>n>=0&&n<=100) && Math.abs(r.hike+r.hold+r.cut-100)<0.01);
+  r.step>0 && ([r.hike,r.hold,r.cut].every(n=>n===null) || [r.hike,r.hold,r.cut].every(n=>Number.isFinite(n)&&n>=0&&n<=100) && Math.abs(r.hike+r.hold+r.cut-100)<0.01);
+}
+function pricingCutoff(day,months){
+ const target=new Date(day+'T00:00:00Z'),n=target.getUTCDate();
+ target.setUTCDate(1);
+ target.setUTCMonth(target.getUTCMonth()+months);
+ target.setUTCDate(Math.min(n,new Date(Date.UTC(target.getUTCFullYear(),target.getUTCMonth()+1,0)).getUTCDate()));
+ return target.toISOString().slice(0,10);
 }
 function pricingMeeting(row,horizon){
  if(!Array.isArray(row.meetings))return null;
  const normalized=comparableRepriceHorizon(horizon).toLowerCase();
  let meeting=normalized.replace(/^date:/,'');
  if(normalized==='3m'||normalized==='12m'){
-  const target=new Date(row.day+'T00:00:00Z');
-  const day=target.getUTCDate();
-  target.setUTCDate(1);
-  target.setUTCMonth(target.getUTCMonth()+(normalized==='3m'?3:12));
-  const last=new Date(Date.UTC(target.getUTCFullYear(),target.getUTCMonth()+1,0)).getUTCDate();
-  target.setUTCDate(Math.min(day,last));
-  const cutoff=target.toISOString().slice(0,10);
+  const cutoff=pricingCutoff(row.day,normalized==='3m'?3:12);
   meeting=row.meetings.filter(d=>validYieldDate(d)&&d<=cutoff).sort().pop();
  }
  if(!meeting && normalized==='3m' && row.quarterApproxDays>0)return row.meeting;
@@ -486,7 +516,8 @@ function pairProbabilityHtml(m,pair,compact=false){
 function storePricingImport(row,horizon){
  const history=state.settings.pricingImports??={};
  const days=history[row.code]??={};
- const snapshot=days[row.day]??={};
+ // A confirmed import replaces the whole observation for this date.
+ const snapshot=days[row.day]={completeImport:true};
  const prob=probabilityPoint(row);
  if(prob)snapshot.prob=prob;
  else delete snapshot.prob;
@@ -498,7 +529,6 @@ function storePricingImport(row,horizon){
   else delete snapshot.meetingDates;
  }
  if(Number.isFinite(row.rate))snapshot.rate=row.rate;
- if(row.quarter===null)delete snapshot.quarter;
  for(const [key] of pricingWindows){
   if(!Number.isFinite(row[key]))continue;
   const meeting=key==='next'?row.meeting:pricingMeeting(row,key==='quarter'?'3M':'12M');
@@ -507,9 +537,7 @@ function storePricingImport(row,horizon){
   snapshot[key]=point;
  }
  if(row.week && row.week.horizon===horizon && Number.isFinite(row.week.delta)){
-  snapshot.selected={bp:row.week.delta,meeting:row.week.date,horizon};
- }else if(snapshot.selected?.horizon!==horizon){
-  delete snapshot.selected;
+  snapshot.selected={bp:row.week.delta,meeting:row.week.date,horizon,previousDay:row.week.day};
  }
 }
 function pricingImportsFrom(...sources){
@@ -517,6 +545,7 @@ function pricingImportsFrom(...sources){
  for(const source of sources)for(const c of C){
   for(const [day,snapshot] of Object.entries(source?.[c]||{})){
    if(!validYieldDate(day))continue;
+   if(snapshot?.completeImport===true)(history[c]??={})[day]={completeImport:true};
    const prob=probabilityPoint(snapshot?.prob);
    if(snapshot?.decisions||snapshot?.probUnavailable!==undefined){
     const target=((history[c]??={})[day]??={});
@@ -532,7 +561,7 @@ function pricingImportsFrom(...sources){
     if(!Number.isFinite(p?.bp)||(p.meeting!==null&&!validYieldDate(p.meeting)))continue;
     const days=history[c]??={};
     if(key==='selected' && typeof p.horizon!=='string')continue;
-    (days[day]??={})[key]={bp:p.bp,meeting:p.meeting,...(key==='quarter'&&quarterNote(p.approxDays,p.meeting)?{approxDays:p.approxDays}:{}),...(key==='selected'?{horizon:p.horizon}:{})};
+    (days[day]??={})[key]={bp:p.bp,meeting:p.meeting,...(key==='quarter'&&quarterNote(p.approxDays,p.meeting)?{approxDays:p.approxDays}:{}),...(key==='selected'?{horizon:p.horizon,...(validYieldDate(p.previousDay)?{previousDay:p.previousDay}:{})}:{})};
    }
   }
  }
@@ -625,8 +654,9 @@ function pricingImportTable(m,c){
 
 }
 function readRatesFor(doc){
+ ratesPreview=null;
  if(document.documentElement.dataset.ratesAddon!=='json-2'){
-  modal('Rates importieren','<p>Installiere die Tradingdesk-Erweiterung 2.0 und hinterlege den Cookie im Add-on für Edge oder Chrome und lade diese Seite neu.</p><a href="./rates-addon.zip" download>Erweiterung herunterladen</a>');
+  modal('Rates importieren','<p>Installiere die Tradingdesk-Erweiterung 2.2.2 und hinterlege den Cookie im Add-on für Edge oder Chrome und lade diese Seite neu.</p><a href="./rates-addon.zip" download>Erweiterung herunterladen</a>');
   return;
  }
  modal('Rates importieren','<p id="rates-reading">Zinspfade werden von RateProbability geladen …</p>');
@@ -638,21 +668,39 @@ function readRatesFor(doc){
   try{data=JSON.parse(e.detail)}catch{data={}}
   if(!Array.isArray(data?.rows)){modal('Rates importieren','<p>'+esc(data?.error||'Abruf fehlgeschlagen.')+'</p>');return}
   const valid=[];
-  const lines=data.rows.map(row=>{
-   if(!row || !C.includes(row.code))return '';
+  const lines=C.map(code=>{
+   const matches=data.rows.filter(r=>r?.code===code);
+   const row=matches[0];
+   const error=matches.length!==1?(matches.length?'Doppelte Währung':'Keine Daten'):row.error||ratesRowError(row);
+   if(error)return '<tr><th>'+esc(code)+'</th><td colspan="8">Übersprungen · '+esc(String(error))+'</td></tr>';
    const d=doc.currencies?.[row.code];
-   const stale=validRatesRow(row) && (row.day<(d?.meetingPricingDay||'') || row.day<(d?.bankRateAsOf||'').slice(0,10));
-   if(!validRatesRow(row)||stale)return '<tr><th>'+esc(row.code)+'</th><td colspan="8">'+esc(stale?'Übersprungen: neuerer Stand in der Analyse.':row.error||'Daten unvollständig.')+'</td></tr>';
+   const stale=['meetingPricingDay','bankRateAsOf','pricingNextAsOf','pricing3mAsOf','pricing12mAsOf','pricingChangeAsOf']
+    .some(key=>row.day<String(d?.[key]||'').slice(0,10)&&validYieldDate(String(d[key]).slice(0,10)));
+   if(stale)return '<tr><th>'+esc(row.code)+'</th><td colspan="8">Übersprungen · Neuerer Stand in der Analyse.</td></tr>';
    applyReportedProbability(row);
    const horizon=d?.pricingChangeHorizon??'12M';
    row.week=weeklyCurveImport(row,horizon);
    const week=row.week;
    const comparison=week?horizon+' · '+dateFmt(week.date)+' · '+week.delta+' bp seit '+dateFmt(week.day):'Keine Übernahme ('+(horizon||'Horizont offen')+')';
    valid.push(row);
-   return '<tr>'+[row.code,dateFmt(row.day),dateFmt(row.meeting),row.rate,row.next,row.quarterApproxDays?row.quarter+' bp · '+quarterNote(row.quarterApproxDays,row.meeting):row.quarter??'–',row.year??'–',[row.hike,row.hold,row.cut].every(v=>v===null)?pricingProbabilityNote(row.next,row.step):[row.hike,row.hold,row.cut].map(v=>v??'–').join(' / ')+' ('+row.step+' bp)',comparison].map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
+   const horizonValue=(key,h)=>{
+    if(row[key]===null)return '–';
+    if(key==='quarter'&&row.quarterApproxDays)return row.quarter+' bp · '+quarterNote(row.quarterApproxDays,row.meeting);
+    return row[key]+' bp · '+dateFmt(pricingMeeting(row,h));
+   };
+   const split=[row.hike,row.hold,row.cut];
+   const probability=split.every(v=>v===null)?pricingProbabilityNote(row.next,row.step):
+    split.map(v=>v===null?'–':Number(v.toFixed(4))).join(' / ')+' ('+row.step+' bp)';
+   const cells=[row.code,dateFmt(row.day),dateFmt(row.meeting),row.rate,row.next,
+    horizonValue('quarter','3M'),horizonValue('year','12M'),probability,comparison];
+   return '<tr>'+cells.map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
   }).join('');
   ratesPreview={id:doc.id,rows:valid,carry:currentCarry(data.carry)};
-  modal('RateProbability · Vorschau','<div style="overflow-x:auto"><table><thead><tr>'+['Währung','Stand','Sitzung','Zins %','Nächste bp','3M bp','12M bp','Hike / Hold / Cut % (Schritt)','Current − 1w ago'].map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+lines+'</tbody></table></div>',
+  const carry=ratesPreview.carry;
+  const carryInfo=!carry||carry.day<(doc.carry?.day||'')?'Carry wird nicht aktualisiert.':('Carry · '+dateFmt(carry.day)+' · '+Object.keys(carry.values).length+' von 56 Richtungen');
+  const notice='<p>'+valid.length+' von '+C.length+' Währungen · '+esc(carryInfo)+'</p>'+
+   '<p>Übersprungene Währungen bleiben unverändert. Fehlende Importwerte ersetzen beim erneuten Import den bisherigen Wert desselben Tages. Frühere Tage bleiben erhalten.</p>';
+  modal('RateProbability · Vorschau',notice+'<div style="overflow-x:auto"><table><thead><tr>'+['Währung','Stand','Sitzung','Zins %','Nächste bp','3M bp','12M bp','Hike / Hold / Cut % (Schritt)','Wochenvergleich (lokal)'].map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+lines+'</tbody></table></div>',
    btn('close-modal','Abbrechen')+(valid.length?btn('apply-rates-import',valid.length+' Währungen übernehmen','primary'):''));
  };
  const timer=setTimeout(()=>{
@@ -662,8 +710,12 @@ function readRatesFor(doc){
  document.addEventListener('tradingdesk-rates-result',receive,{once:true});
  document.dispatchEvent(new Event('tradingdesk-read-rates'));
 }
+function clearImportedWeek(d){
+ d.pricingChange='';
+ for(const field of ['AsOf','HistoricalAsOf','RefPeriod','Meeting','CurrentBp','PreviousBp','Source','Method','Instrument'])delete d['pricingChange'+field];
+}
 async function saveRatesPreview(doc){
- if(!ratesPreview || ratesPreview.id!==doc?.id || doc.kind!=='macro')return;
+ if(!ratesPreview?.rows.length || ratesPreview.id!==doc?.id || doc.kind!=='macro')return;
  const source='RateProbability',history=state.settings.meetingHistory??={};
  if(ratesPreview.carry && ratesPreview.carry.day>=(doc.carry?.day||'')){
   doc.carry=ratesPreview.carry;
@@ -677,18 +729,29 @@ async function saveRatesPreview(doc){
     pricingChangeUnit:'bp',pricingChangeMethod:'OIS',pricingChangeInstrument:'RateProbability · Implied Rate Path',
     pricingChangeSource:source,pricingChangeRefPeriod:w.horizon+' · gleicher Sitzungstermin (lokaler JSON-Vergleich)',
     pricingChangeMeeting:w.date,pricingChangeCurrentBp:(w.live-r.rate)*100,pricingChangePreviousBp:(w.past-r.rate)*100});
+  }else if(d.pricingChangeSource===source){
+   clearImportedWeek(d);
   }
-  if(!r.week && d.pricingChangeSource===source){d.pricingChange='';d.pricingChangeAsOf='';delete d.pricingChangeCurrentBp;delete d.pricingChangePreviousBp;}
-  if(r.day===localDate() && qualityPresent(d.real))storeRealObservation(r.code,r.day,d);
   storePricingImport(r,d.pricingChangeHorizon??'12M');
-  const previous=probabilityHistory(r.code,r.day)?.prior.old;
+  const prior=probabilityHistory(r.code,r.day)?.prior,previous=prior?.old;
+  d.probPreviousDay=previous?prior.date:'';
+  for(const [date,points] of Object.entries(currency)){
+   if(date!==r.meeting&&points[r.day]?.source===source)delete points[r.day];
+  }
   for(const [key,field] of [['hike','probHikeChange'],['hold','probHoldChange'],['cut','probCutChange']])d[field]=previous?String(previous[key]):'';
   series[r.day]={bp:r.next,source,method:'OIS'};
   applyMeetingStand(d,r.meeting,series,r.day);
   Object.assign(d,{bankRate:String(r.rate),bankRateSource:source,bankRateAsOf:r.day,
-   pricing3m:r.quarter===null?'':String(r.quarter),pricing3mNote:quarterNote(r.quarterApproxDays,r.meeting),pricing3mSource:source,pricing3mAsOf:r.day,pricing3mMethod:'OIS',
    probabilityNotice:r.hold===null?pricingProbabilityNote(r.next,r.step):'',probHike:r.hike===null?'':String(r.hike),probHold:r.hold===null?'':String(r.hold),probCut:r.cut===null?'':String(r.cut),probabilityStepBp:r.step});
-  if(Number.isFinite(r.year))Object.assign(d,{pricing12m:String(r.year),pricing12mSource:source,pricing12mAsOf:r.day,pricing12mMethod:'OIS'});
+  for(const [key,field] of [['quarter','pricing3m'],['year','pricing12m']]){
+   const available=Number.isFinite(r[key]);
+   if(!available&&qualityPresent(d[field])&&d[field+'Source']!==source)continue;
+   d[field]=available?String(r[key]):'';
+   d[field+'Source']=available?source:'';
+   d[field+'AsOf']=available?r.day:'';
+   d[field+'Method']=available?'OIS':'';
+   if(field==='pricing3m')d.pricing3mNote=quarterNote(r.quarterApproxDays,r.meeting);
+  }
  }
  ratesPreview=null;
  updateRecord(doc);closeModal();render();
@@ -786,7 +849,7 @@ function importYieldHistory(incoming,local){
  }
  return result;
 }
-function currencyInputSections(m,c,d){return `<details class="currency-input-section card" data-currency-detail="${attr(m.id+':'+c+':A')}"${currencyDetailOpen(m.id+':'+c+':A')}><summary class="currency-section-heading" id="currency-section-A">Zinspfad</summary><div class="currency-section-body"><div class="form-grid">${currencyField(c,'bankRate','Aktueller Leitzins (%)','number','0.00','','Wert in Prozent eintragen; für deine Vergleiche denselben Referenzsatz verwenden.')}${currencyField(c,'bankDate','Letzte Zentralbankentscheidung','date')}${currencyField(c,'nextMeetingDate','Nächste Zentralbank-Sitzung','date')}${currencyField(c,'tone','Zentralbank-Ton','select','',['Hawkish','Leicht Hawkish','Neutral','Leicht Dovish','Dovish','Unklar'])}${currencyField(c,'pricingNext','Nächste Sitzung: erwartete Veränderung (bp)','number','z. B. -25')}</div><div id="meeting-week">${weeklyPricingHtml(m,c)}</div><div class="form-grid">${currencyField(c,'pricing3m','Pricing in 3 Monaten (kumulierte bp)','number','Optional')}${currencyField(c,'pricing12m','Pricing in 12 Monaten (kumulierte bp)','number','Optional')}</div><div class="currency-subsection"><h4>Erwartungsänderung gegenüber Vorwoche</h4><div class="form-grid">${changeHorizonFields(c,d)}${currencyField(c,'pricingChange','Änderung des gewählten Pricings ggü. Vorwoche (bp)','number','z. B. +12.5','','Kumulierte Erwartungsänderung in bp. Positiv = hawkisheres Pricing, negativ = dovisheres Pricing. Keine Hike-/Hold-/Cut-Wahrscheinlichkeit.')}</div></div></div></details><details class="currency-input-section card" data-currency-detail="${attr(m.id+':'+c+':B')}"${currencyDetailOpen(m.id+':'+c+':B')}><summary class="currency-section-heading" id="currency-section-B">Sitzungswahrscheinlichkeiten</summary><div class="currency-section-body"><div class="currency-subsection"><h4>Sitzungswahrscheinlichkeiten</h4><p class="currency-section-note">Aktuell in %, Veränderung gegenüber Vorwoche in Prozentpunkten (pp).</p><div class="currency-probabilities"><div class="currency-probability-column">${currencyField(c,'probHike','Hike aktuell (%)','number','0–100')}${currencyField(c,'probHikeChange','Hike Δ Vorwoche (pp)','number','z. B. +8')}</div><div class="currency-probability-column">${currencyField(c,'probHold','Hold / Pause aktuell (%)','number','0–100')}${currencyField(c,'probHoldChange','Hold Δ Vorwoche (pp)','number','z. B. -3')}</div><div class="currency-probability-column">${currencyField(c,'probCut','Cut aktuell (%)','number','0–100')}${currencyField(c,'probCutChange','Cut Δ Vorwoche (pp)','number','z. B. -5')}</div></div></div>${probabilityTable(m,c)}</div></details><details class="currency-input-section card" data-currency-detail="${attr(m.id+':'+c+':C')}"${currencyDetailOpen(m.id+':'+c+':C')}><summary class="currency-section-heading" id="currency-section-C">2Y & Realzins</summary><div class="currency-section-body">${yieldEditor(c,d)}<div class="form-grid">${currencyField(c,'yield2','2Y-Rendite aktuell (%)','number','',null,'','','readonly')}${currencyField(c,'yield2Prev','Vor 1 Woche (%)','number','',null,'','','readonly')}${currencyField(c,'yield2Prev2','Vor 2 Wochen (%)','number','',null,'','','readonly')}${currencyField(c,'real','EdgeFinder Real Yield (%)','number','Leitzins − CPI YoY')}${currencyField(c,'realTenor','Realzins-Definition / Methode','text','EdgeFinder: Leitzins − CPI YoY')}</div></div></details><section class="currency-input-section card" aria-labelledby="currency-section-D"><div class="currency-section-heading"><span class="currency-section-letter" aria-hidden="true">D</span><h3 id="currency-section-D">Bias & Interpretation</h3></div><div class="currency-section-body"><div class="form-grid">${currencyField(c,'bias','Währungs-Bias','select','',D.bias)}${currencyField(c,'confidence','Confidence','select','',['High','Medium','Low'])}${currencyField(c,'asOf','Datenstand / Uhrzeit','datetime-local')}</div>${boxField(`currencies.${c}.notes`,'Interpretation',d.notes,'Was hat sich verändert, was ist eingepreist und was könnte den Bias ändern?')}${boxField(`currencies.${c}.source`,'Quellen / Links / Datenstand',d.source,'Originalquelle, Zeitpunkt, ggf. Datenanbieter und Kontrakt')}</div></section>`}
+function currencyInputSections(m,c,d){return `<details class="currency-input-section card" data-currency-detail="${attr(m.id+':'+c+':A')}"${currencyDetailOpen(m.id+':'+c+':A')}><summary class="currency-section-heading" id="currency-section-A">Zinspfad</summary><div class="currency-section-body"><div class="form-grid">${currencyField(c,'bankRate','Aktueller Leitzins (%)','number','0.00','','Wert in Prozent eintragen; für deine Vergleiche denselben Referenzsatz verwenden.')}${currencyField(c,'bankDate','Letzte Zentralbankentscheidung','date')}${currencyField(c,'nextMeetingDate','Nächste Zentralbank-Sitzung','date')}${currencyField(c,'tone','Zentralbank-Ton','select','',['Hawkish','Leicht Hawkish','Neutral','Leicht Dovish','Dovish','Unklar'])}${currencyField(c,'pricingNext','Nächste Sitzung: erwartete Veränderung (bp)','number','z. B. -25')}</div><div id="meeting-week">${weeklyPricingHtml(m,c)}</div><div class="form-grid">${currencyField(c,'pricing3m','Pricing in 3 Monaten (kumulierte bp)','number','Optional')}${currencyField(c,'pricing12m','Pricing in 12 Monaten (kumulierte bp)','number','Optional')}</div><div class="currency-subsection"><h4>Erwartungsänderung gegenüber Vorwoche</h4><div class="form-grid">${changeHorizonFields(c,d)}${currencyField(c,'pricingChange','Änderung des gewählten Pricings ggü. Vorwoche (bp)','number','z. B. +12.5','','Kumulierte Erwartungsänderung in bp. Positiv = hawkisheres Pricing, negativ = dovisheres Pricing. Keine Hike-/Hold-/Cut-Wahrscheinlichkeit.')}</div></div></div></details><details class="currency-input-section card" data-currency-detail="${attr(m.id+':'+c+':B')}"${currencyDetailOpen(m.id+':'+c+':B')}><summary class="currency-section-heading" id="currency-section-B">Sitzungswahrscheinlichkeiten</summary><div class="currency-section-body"><div class="currency-subsection"><h4>Sitzungswahrscheinlichkeiten</h4><p class="currency-section-note">Aktuell in %, Veränderung gegenüber Vorwoche in Prozentpunkten (pp).</p><div class="currency-probabilities"><div class="currency-probability-column">${currencyField(c,'probHike','Hike aktuell (%)','number','0–100')}${currencyField(c,'probHikeChange','Hike Δ Vorwoche (pp)','number','z. B. +8')}</div><div class="currency-probability-column">${currencyField(c,'probHold','Hold / Pause aktuell (%)','number','0–100')}${currencyField(c,'probHoldChange','Hold Δ Vorwoche (pp)','number','z. B. -3')}</div><div class="currency-probability-column">${currencyField(c,'probCut','Cut aktuell (%)','number','0–100')}${currencyField(c,'probCutChange','Cut Δ Vorwoche (pp)','number','z. B. -5')}</div></div></div>${probabilityTable(m,c)}</div></details><details class="currency-input-section card" data-currency-detail="${attr(m.id+':'+c+':C')}"${currencyDetailOpen(m.id+':'+c+':C')}><summary class="currency-section-heading" id="currency-section-C">2Y & Realzins</summary><div class="currency-section-body">${yieldEditor(c,d)}<div class="form-grid">${currencyField(c,'yield2','2Y-Rendite aktuell (%)','number','',null,'','','readonly')}${currencyField(c,'yield2Prev','Vor 1 Woche (%)','number','',null,'','','readonly')}${currencyField(c,'yield2Prev2','Vor 2 Wochen (%)','number','',null,'','','readonly')}${currencyField(c,'real','EdgeFinder Real Yield (%)','number','Leitzins − CPI YoY')}<div class="field"><span>Real Yield · Stand <span id="real-observation-day">${esc(d.realHistoryDay?dateFmt(d.realHistoryDay):'–')}</span></span>${btn('confirm-real-yield','Wert für heute bestätigen','outline')}</div>${currencyField(c,'realTenor','Realzins-Definition / Methode','text','EdgeFinder: Leitzins − CPI YoY')}</div></div></details><section class="currency-input-section card" aria-labelledby="currency-section-D"><div class="currency-section-heading"><span class="currency-section-letter" aria-hidden="true">D</span><h3 id="currency-section-D">Bias & Interpretation</h3></div><div class="currency-section-body"><div class="form-grid">${currencyField(c,'bias','Währungs-Bias','select','',D.bias)}${currencyField(c,'confidence','Confidence','select','',['High','Medium','Low'])}${currencyField(c,'asOf','Datenstand / Uhrzeit','datetime-local')}</div>${boxField(`currencies.${c}.notes`,'Interpretation',d.notes,'Was hat sich verändert, was ist eingepreist und was könnte den Bias ändern?')}${boxField(`currencies.${c}.source`,'Quellen / Links / Datenstand',d.source,'Originalquelle, Zeitpunkt, ggf. Datenanbieter und Kontrakt')}</div></section>`}
 // Transient view state only; no changes to records or IndexedDB.
 const currencyDetailStates=new Map();
 function currencyDetailOpen(key){return currencyDetailStates.get(key)?' open':'';}
@@ -997,7 +1060,7 @@ function pairRatesHistory(m,pair,fullSeries=false){
    const k=key==='policy3'?'quarter':key==='policy12'?'year':key;
    const l=x[k],r=y[k];
    if(!l||!r||!Number.isFinite(l.bp)||!Number.isFinite(r.bp))return null;
-   if(k==='selected' && l.horizon!==r.horizon)return null;
+   if(k==='selected' && (l.horizon!==r.horizon||l.previousDay!==r.previousDay))return null;
    value=l.bp-r.bp;
    ref=l.meeting && r.meeting?JSON.stringify([l.meeting,r.meeting,l.horizon]):null;
    if(key.startsWith('policy')){
@@ -1406,7 +1469,7 @@ function storeRealObservation(c,day,d){
  const value=qualityNumber(d.real,c,'Real Yield').value;
  if(Number.isFinite(value))series[day]={value,realTenor:String(d.realTenor||'')};
  else delete series[day];
- d.realHistoryDay=day;
+ d.realHistoryDay=Number.isFinite(value)?day:'';
 }
 function mergeRealObservations(...sources){
  const result={};
@@ -1745,6 +1808,10 @@ function compareHorizon(a,b,base='Base',quote='Quote'){
 }
 function repriceQuality(a,b,context={}){
   const ctx={...context,a,b},issues=[],warnings=[],indications=[],critical=[];
+  if(a.pricingChangeSource==='RateProbability'&&b.pricingChangeSource==='RateProbability'&&
+    (a.pricingChangeAsOf!==b.pricingChangeAsOf||a.pricingChangeHistoricalAsOf!==b.pricingChangeHistoricalAsOf)){
+   issues.push('RateProbability · Unterschiedliche Vergleichstage.');
+  }
   const horizon=compareHorizon(a,b,ctx.base||'Base',ctx.quote||'Quote');
   if(horizon)issues.push(horizon);
   for(const [name,field,type] of [['aktueller Datenstand','pricingChangeAsOf','date'],['historischer Vergleichs-Datenstand','pricingChangeHistoricalAsOf','date'],['Methode','pricingChangeMethod','method'],['Kontrakt/Kurve','pricingChangeInstrument','presence'],['Referenzzeitraum','pricingChangeRefPeriod','text'],['Quelle','pricingChangeSource','presence']]){
@@ -1830,10 +1897,8 @@ function expectedPolicyDifferentialResult(a,b,horizon,base='Base',quote='Quote',
   return {value:Object.is(value,-0)?0:value,issues:[],warnings:uniqueWarnings,critical,indicative:uniqueWarnings.length>0,currentSpread,pricingDifferential};
 }
 
-function pairRatesMatrixHtml(m,p){
-  const pair=String(p.pair||'').toUpperCase().replace('/',''),base=pair.slice(0,3),quote=pair.slice(3,6);
-  if(!C.includes(base)||!C.includes(quote)||base===quote)return '';
-  const a=currencyData(m,base),b=currencyData(m,quote),context={base,quote,a,b,events:m.events||[]};
+function ratesMatrixValues(a,b,p,context){
+  const {base,quote}=context;
   const value=(d,c,field,label)=>qualityNumber(d[field],c,label).value;
   const pairValue=(field,label,unit='bp')=>{
     const issues=[ratesInputIssue(a,base,field,label),ratesInputIssue(b,quote,field,label)].filter(Boolean);
@@ -1843,8 +1908,6 @@ function pairRatesMatrixHtml(m,p){
   const p3=pairValue('pricing3m','3M-Pricing'),p12=pairValue('pricing12m','12M-Pricing');
   const diff3=p3.value,diff12=p12.value;
   const repriceResult=relativeRepricingResult(a,b,p,context),reprice=repriceResult.value;
-  const repriceText=reprice===null?'Nicht berechnet':signed(reprice,1)+' bp'+(repriceResult.source==='manual'?' · Manuell begründet':'');
-  const repriceLabel=directionLabel(reprice,'support');
   const exp3Result=expectedPolicyDifferentialResult(a,b,'3M',base,quote,context),exp12Result=expectedPolicyDifferentialResult(a,b,'12M',base,quote,context);
   const exp3=exp3Result.value,exp12=exp12Result.value;
   const spreadNow=pairValue('yield2','2Y-Rendite jetzt','%'),spreadWeek=pairValue('yield2Prev','2Y-Rendite vor 1 Woche','%'),spreadTwo=pairValue('yield2Prev2','2Y-Rendite vor 2 Wochen','%');
@@ -1854,6 +1917,16 @@ function pairRatesMatrixHtml(m,p){
   const real=pairValue('real','EdgeFinder Real Yield','%');
   const realIssues=[...real.issues,...realQuality.issues];
   const realDiff=realIssues.length?null:real.value;
+  return {p3,p12,diff3,diff12,repriceResult,reprice,exp3Result,exp12Result,spreadNow,spreadWeek,spreadTwo,spread,spreadDelta1,spreadDelta2,realIssues,realDiff,exp3,exp12};
+}
+window.FXRateMatrix=ratesMatrixValues;
+function pairRatesMatrixHtml(m,p){
+  const pair=String(p.pair||'').toUpperCase().replace('/',''),base=pair.slice(0,3),quote=pair.slice(3,6);
+  if(!C.includes(base)||!C.includes(quote)||base===quote)return '';
+  const a=currencyData(m,base),b=currencyData(m,quote),context={base,quote,a,b,events:m.events||[]};
+  const {p3,p12,diff3,diff12,repriceResult,reprice,exp3Result,exp12Result,spreadNow,spreadWeek,spreadTwo,spread,spreadDelta1,spreadDelta2,realIssues,realDiff}=ratesMatrixValues(a,b,p,context);
+  const repriceText=reprice===null?'Nicht berechnet':signed(reprice,1)+' bp'+(repriceResult.source==='manual'?' · Manuell begründet':'');
+  const repriceLabel=directionLabel(reprice,'support');
   const realText=realDiff===null?'Nicht berechnet':signed(realDiff,1)+' bp';
   const row=(title,v,mode,note,issues=[])=>[title,v===null?'Nicht berechnet':signed(v,1)+' bp',...(v===null?['Nicht berechnet','neutral']:directionLabel(v,mode)),v===null?issues.join('; '):note];
   const expectedRow=(h,r)=>{
@@ -1989,23 +2062,30 @@ function handleBound(el){const doc=current(),key=el.dataset.bind;if(!key)return;
 if(key.startsWith('currencies.'))captureExistingPairReviews(doc);
 if(key.startsWith('currencies.') && (key.endsWith('.pricingChangeHorizonChoice') || key.endsWith('.pricingChangeCustomHorizon'))){
   const parts=key.split('.'),d=currencyData(doc,parts[1]);
+  const previousHorizon=d.pricingChangeHorizon;
   if(parts[2]==='pricingChangeHorizonChoice'){
     if(value==='12M'||value==='3M')d.pricingChangeHorizon=value;
     else if(value==='Benutzerdefiniert'){
       const old=String(d.pricingChangeHorizon??'');
       d.pricingChangeHorizon=String(d.pricingChangeCustomHorizon??(!['12M','3M'].includes(old)?old:''));
     }
+    if(previousHorizon!==d.pricingChangeHorizon&&d.pricingChangeSource==='RateProbability')clearImportedWeek(d);
     updateRecord(doc);render();return;
   }
   if(parts[2]==='pricingChangeCustomHorizon'){
     d.pricingChangeCustomHorizon=value;
     d.pricingChangeHorizon=value;
+    if(previousHorizon!==value&&d.pricingChangeSource==='RateProbability')clearImportedWeek(d);
     updateRecord(doc);return;
   }
 }
 if(key.startsWith('pairs.')){const parts=key.split('.'),id=parts[1],prop=parts.slice(2).join('.');if(!Array.isArray(doc.pairs))doc.pairs=[];let p=doc.pairs.find(x=>x.id===id);if(!p){p={id};doc.pairs.push(p)}if(prop==='pair')value=value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,6);rememberPairBasis(doc,p);p[prop]=value;updateRecord(doc);if(['direction','status','confidence','edge','rates','driver','technical','catalystEventId'].includes(prop)||(prop==='pair'&&value.length===6))render();refreshPairScreen();refreshPairDetailExcerpts();if(prop==='repriceOverrideValue'||prop==='repriceOverrideReason')refreshPairRatesView(doc,p);return}const previousDecision=doc.decision;if(doc.kind==='trade'&&key==='status'&&value==='Offen')captureRatesEntry(doc);if(key==='status'&&window.FXAnalytics)window.FXAnalytics.capture(doc,doc.status,value,now());if(key==='realizedPnl'||key==='realizedChf')doc.realizedPnlCurrency=pnlCurrency(doc);set(doc,key,value);if(doc.kind==='trade'&&key==='decision'&&value!==previousDecision){doc.approvalAt='';doc.checklist.finalDecision='todo';if(doc.status==='Bereit')doc.status='Watchlist';}if(key.startsWith('currencies.'+state.currency+'.')){
  const d=currencyData(doc,state.currency);
- if(key.endsWith('.real')||key.endsWith('.realTenor'))storeRealObservation(state.currency,localDate(),d);
+ if(key.endsWith('.real')||(key.endsWith('.realTenor')&&d.realHistoryDay===localDate())){
+  storeRealObservation(state.currency,localDate(),d);
+  const stamp=$('#real-observation-day');
+  if(stamp)stamp.textContent=d.realHistoryDay?dateFmt(d.realHistoryDay):'–';
+ }
  if(key.endsWith('.nextMeetingDate') && d.meetingHistoryDate && d.meetingHistoryDate!==value){
   d.pricingNext='';d.pricingNextAsOf='';delete d.meetingPricingDay;delete d.meetingHistoryDate;
   applyMeetingStand(d,value,meetingSeries(state.currency,value),localDate());
@@ -2066,6 +2146,12 @@ case'save-yield-close':{
  render();toast('Schlusswert gespeichert.');break;
 }
 case'read-rates-import':if(doc?.kind==='macro')readRatesFor(doc);break;
+case'confirm-real-yield':{
+ if(doc?.kind!=='macro')break;
+ const d=currencyData(doc,state.currency);
+ if(!Number.isFinite(qualityNumber(d.real,state.currency,'Real Yield').value)){toast('Bitte einen gültigen Real Yield eingeben.');break}
+ storeRealObservation(state.currency,localDate(),d);updateRecord(doc);render();break;
+}
 case'apply-rates-import':await saveRatesPreview(doc);break;
 case'confirm-meeting-pricing':{
  const c=state.currency,d=currencyData(doc,c),meeting=d.nextMeetingDate;

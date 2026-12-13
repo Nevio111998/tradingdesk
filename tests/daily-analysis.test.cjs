@@ -23,7 +23,7 @@ function runtime() {
   const document = {
     querySelector: element, querySelectorAll: selector => selector==='details[data-currency-detail]'?detailNodes:[],
     addEventListener(type, callback) { listeners.set(type, callback); },
-    documentElement: { style: { setProperty() {} } }
+    dispatchEvent(){}, documentElement: { dataset:{ratesAddon:'json-2'}, style: { setProperty() {} } }
   };
   const storage = { records: new Map(), meta: new Map(), assets: new Map() };
   const db = { transaction(name) {
@@ -35,12 +35,12 @@ function runtime() {
   } };
   const context = vm.createContext({
     localStorage:{getItem:k=>preferences.get(k)||null,setItem:(k,v)=>preferences.set(k,v)}, document, window: { addEventListener() {}, scrollTo() {} }, console,
-    setTimeout: () => 0, clearTimeout() {}, URL, Intl
+    setTimeout: () => 0, clearTimeout() {}, Event, URL, Intl
   });
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={ratesMoveSize,researchPricingHistory,state,D,applyReportedProbability,pricingStand,validRatesRow,individualMeetings,backupContents,meetingDrivers,pairDriverText,driverTable,tradePricingSinceEntryHtml,tradeMeetingScenarios,meetingWindowEnd,probabilityHistory,pairProbabilityHtml,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={readRatesFor,saveRatesPreview,localDate,ratesMoveSize,researchPricingHistory,state,D,applyReportedProbability,pricingStand,validRatesRow,individualMeetings,backupContents,meetingDrivers,pairDriverText,driverTable,tradePricingSinceEntryHtml,tradeMeetingScenarios,meetingWindowEnd,probabilityHistory,pairProbabilityHtml,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
   const api = context.window.test;
   api.state.db = db;
@@ -54,6 +54,86 @@ function runtime() {
 
 
 (async()=>{
+{
+ // Exercise the real extension worker, preview, confirmation and backup with synthetic data.
+ const app=runtime(), m=app.defaultRecord('macro');
+ app.state.records=[m];app.state.id=m.id;
+ const today=app.localDate();
+ m.currencies.GBP={real:'1.2',realHistoryDay:'2020-11-19',realTenor:'Policy minus Core CPI'};
+ const banks={}, fields={fed:'last_effr',ecb:'deposit_facility',boe:'bank_rate',boj:'call_rate_target',boc:'overnight_rate_target',rba:'cash_rate_target',rbnz:'ocr',snb:'policy_rate'};
+ const codes=['USD','EUR','GBP','JPY','CAD','AUD','NZD','CHF'];
+ for(const [i,[bank,field]] of Object.entries(fields).entries()){
+  banks[bank]={rundate:'2020-11-23',rates:{[field]:i/2},assumed_move_bps:25,meetings:[
+   {date:'2021-10-01',chg_bps:-20,implied_rate:i/2-0.20},
+   {date:'2020-12-09',chg_bps:-10,prob_pct:-40,prob_is_cut:true,implied_rate:i/2-0.10},
+   {date:'2021-02-01',chg_bps:0,implied_rate:i/2},
+   {date:'2022-01-20',chg_bps:50,implied_rate:i/2+0.50}]};
+ }
+ const data={banks,carry:{rundate:'2020-11-23',current_bps:{GBP_NZD:0,USD_CAD:-50}}};
+ let listener;
+ const worker=vm.createContext({importScripts(){},AbortSignal,
+  chrome:{storage:{local:{get:async()=>({})}},cookies:{get:async()=>true},
+   runtime:{onMessage:{addListener:fn=>listener=fn}}},
+  fetch:async()=>({ok:true,text:async()=>JSON.stringify(data)})});
+ vm.runInContext(read('rates-addon/read.js')+'\n'+read('rates-addon/worker.js'),worker);
+ const load=()=>new Promise(resolve=>listener({action:'read'},{url:'https://nevio111998.github.io/tradingdesk/'},resolve));
+ function preview(payload){
+  app.element('#rates-reading').isConnected=true;
+  app.readRatesFor(m);
+  app.listeners.get('tradingdesk-rates-result')({detail:JSON.stringify(payload)});
+  return app.element('#modal').innerHTML;
+ }
+ const initial=await load();
+ assert.match(preview(initial),/8 von 8/);
+ assert.equal(m.currencies.USD,undefined);
+ await app.saveRatesPreview(m);
+ for(const [i,c] of codes.entries()){
+  const d=m.currencies[c];
+  assert.deepEqual([d.bankRate,d.pricingNext,d.pricing3m,d.pricing12m,d.probHike,d.probHold,d.probCut],
+   [String(i/2),'-10','0','-20','0','60','40']);
+ }
+ assert.equal(m.carry.values.GBPNZD,0);assert.equal(m.carry.values.USDCAD,-50);
+ const previous=clone(app.state.settings.pricingImports.GBP['2020-11-23']);
+ for(const bank of Object.values(banks))bank.rundate='2020-11-27';
+ preview(await load());await app.saveRatesPreview(m);
+ for(const bank of Object.values(banks)){
+  bank.rundate='2020-11-30';bank.meetings[0].implied_rate+=0.09;
+ }
+ preview(await load());await app.saveRatesPreview(m);
+ const d=m.currencies.GBP;
+ assert.equal(d.pricingChange,'9');assert.equal(d.probPreviousDay,'2020-11-27');
+ const broken=await load();
+ broken.rows[0].year=200;
+ broken.rows.push(broken.rows[1]);
+ broken.rows[3].hold=null;
+ broken.rows[4].meetings.push(broken.rows[4].meeting);
+ broken.rows[5].day='2020-11-20';
+ broken.rows[6].next=999;
+ const html=preview(broken);
+ assert.match(html,/2 von 8/);assert.match(html,/Doppelte Währung/);
+ assert.match(html,/Neuerer Stand/);assert.match(html,/12M passt nicht/);
+ assert.match(html,/doppelt oder ungeordnet/);
+ banks.boe.meetings=[banks.boe.meetings[3]];
+ preview(await load());await app.saveRatesPreview(m);
+ const saved=app.state.settings.pricingImports;
+ const restored=app.pricingImportsFrom({GBP:{'2020-11-30':previous}},clone(saved));
+ assert.deepEqual(clone(restored.GBP['2020-11-23']),previous);
+ for(const key of ['quarter','year','selected'])assert.equal(restored.GBP['2020-11-30'][key],undefined);
+ assert.equal(d.pricingChange,'');assert.equal(d.pricingChangeMeeting,undefined);
+ assert.equal(d.pricing12m,'');assert.equal(d.pricing3m,'');
+ assert.equal(app.state.settings.meetingHistory.GBP['2020-12-09']['2020-11-30'],undefined);
+ banks.boe.rundate=today;
+ banks.boe.meetings=[{date:today,chg_bps:0,implied_rate:1}];
+ preview(await load());await app.saveRatesPreview(m);
+ assert.equal(d.bankRateAsOf,today);
+ assert.equal(d.realHistoryDay,'2020-11-19');assert.equal(app.state.settings.realHistory?.GBP?.[today],undefined);
+ app.state.currency='GBP';
+ await app.dispatch('confirm-real-yield');
+ assert.equal(app.state.settings.realHistory.GBP[today].value,1.2);
+ const a={pricingChange:2,pricingChangeSource:'RateProbability',pricingChangeAsOf:'2020-11-30',pricingChangeHistoricalAsOf:'2020-11-23'};
+ assert.equal(app.relativeRepricingResult(a,{...a,pricingChangeHistoricalAsOf:'2020-11-20'}).value,null);
+ console.log('PASS: eight-bank worker, import preview, duplicate/stale rows, zero, signed cut, weekly dates, carry, replacement, backup and real-yield isolation.');
+}
 {
  const app=runtime(), meeting='2026-12-09', day='2026-11-30';
  function record(code,date,hike,step=25){
@@ -209,7 +289,7 @@ const rt=runtime();
  assert.match(table,/Vorwoche · 16.11.2026/);
  assert.match(table,/Letzter Stand · 20.11.2026/);
  assert.doesNotMatch(table,/Grafik|1w ago/);
- assert.equal(rates.state.settings.pricingImports.USD['2026-11-23'].year.bp,60);
+ assert.equal(rates.state.settings.pricingImports.USD['2026-11-23'].year,undefined);
  rates.storePricingImport({...row,day:'2026-11-23',meeting:'2027-02-01'});
  assert.match(rates.pricingImportTable(m,'USD'),/Sitzungswechsel/);
 }
