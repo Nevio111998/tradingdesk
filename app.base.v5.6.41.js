@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.40';
+const BUILD_VERSION='5.6.41';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -426,7 +426,7 @@ function renderHome(){
  card('Erneut prüfen',reviews.map(({p,changes})=>btn('desk-pair',esc(p.pair)+' · '+esc(changes[0])+(changes.length>1?' · Weitere Änderungen':''),'outline',`data-pair-id="${attr(p.id)}"`)).join(' ')||'<p>Keine erfasste Änderung bei deinen beobachteten Paaren.</p>')+
  card('Wochenanalyse',m?recordRow(m):btn('new-macro','Morgenanalyse starten','primary'))+
  card('Nächste Termine',events.length?'<ul>'+events.map(e=>'<li>'+esc(e.currency||'Global')+' · '+esc(e.title||'Termin')+' · '+esc(qualityDate(e.at).dayOnly?dateFmt(e.at):dateTimeFmt(e.at))+'</li>').join('')+'</ul>':'<p>Keine anstehenden Termine für die aktuelle Auswahl erfasst.</p>')+
- '</div><div class="list-stack">'+card('Offene Trades',(window.FXAnalytics?.homeRisk?.(open,state.settings.accountCurrency)||'')+(rows(open)||'<p>Keine offenen Positionen.</p>'))+
+ '</div><div class="list-stack">'+card('Offene Trades',(window.FXAnalytics?.homeRisk?.(open,state.settings.accountCurrency)||'')+(open.map(t=>recordRow(t)+thesisCheckHtml(t,m,true)).join('')||'<p>Keine offenen Positionen.</p>'))+
  card('Aktive Ideen',rows(trades.filter(t=>t.status!=='Offen').slice(0,5))||'<p>Keine aktiven Ideen.</p>')+'</div></div>';
 }
 function stat(label,value,foot){return `<div class="card stat-card"><div class="stat-label">${esc(label)}</div><div class="stat-value numeric-value">${esc(value)}</div><div class="stat-foot">${esc(foot)}</div></div>`}
@@ -1671,7 +1671,7 @@ function captureRatesEntry(t){
  const m=tradeRatesSource(t),pair=t.pair||'';
  const currencies={};
  for(const c of [pair.slice(0,3),pair.slice(3)])if(m?.currencies?.[c])currencies[c]=clone(m.currencies[c]);
- t.ratesEntry={at:now(),planDay:localDate(),planHorizon:t.fields?.horizon||'',pair,direction:t.direction,carry:pairCarry(m,pair),rows:pairRatesHistory(m,pair),meetingPath:pairMeetingPath(m,pair),source:m?{id:m.id,date:m.date,currencies,
+ t.ratesEntry={management:thesisText(t),at:now(),planDay:localDate(),planHorizon:t.fields?.horizon||'',pair,direction:t.direction,carry:pairCarry(m,pair),rows:pairRatesHistory(m,pair),meetingPath:pairMeetingPath(m,pair),source:m?{id:m.id,date:m.date,currencies,
   pairs:clone((m.pairs||[]).filter(p=>p.pair===pair))}:null};
 }
 function tradePricingSinceEntryHtml(t){
@@ -2415,12 +2415,71 @@ function ideaContext(t){
  return '<p><strong>Seit letzter Paarprüfung</strong> · '+esc(changes.join(' · ')||(p?.reviewBasis?'Keine Änderung':'Kein Vergleichsstand'))+'</p>'+
   '<p><strong>Sitzungstreiber</strong> · '+esc(pairDriverText(t.pair,direction,pairMeetingPath(m,t.pair)))+'</p>'+pairProbabilityHtml(m,t.pair,true)+pricingStand(m,t.pair);
 }
+// Compare explicit assessments only. Never infer an exit from a free-text condition.
+function thesisCheck(t,m){
+ if(t.status!=='Offen')return null;
+ const entry=window.FXAnalytics?.entry?.(t),saved=t.ratesEntry;
+ const unavailable=message=>({message,alerts:[],notes:[],missing:[]});
+ if(!entry||!['Long','Short'].includes(entry.direction)||!C.includes(entry.pair.slice(0,3))||!C.includes(entry.pair.slice(3))||
+    (saved&&(saved.pair!==entry.pair||saved.direction!==entry.direction)))return unavailable('Kein passender Einstiegsstand');
+ const day=window.FXAnalytics.day(entry.capturedAt);
+ if(!m||!validYieldDate(m.date)||m.date<day||m.date>localDate()||
+    (m.date===day&&!(Date.parse(m.updatedAt)>Date.parse(entry.capturedAt))))return unavailable('Noch keine neuere Analyse');
+ const p=m.pairs?.find(x=>x?.pair===entry.pair);
+ const alerts=[],notes=[],missing=[];
+ const bias=entry.direction+' Bias';
+ if(p&&pairNeedsReview(m,p))missing.push('Paarbewertung nach Datenänderung erneut prüfen');
+ else if(p){
+  if(['Long Bias','Short Bias'].includes(p.direction)){
+   if(p.direction!==bias)alerts.push('Bias gedreht · '+entry.direction+' → '+p.direction.replace(' Bias',''));
+  }else if(['Neutral','Nur beobachten'].includes(p.direction))notes.push('Bias jetzt '+p.direction);
+  else missing.push('Bias');
+  function assess(key,name,current){
+   const prior=window.FXAnalytics.rating(t,key);
+   if(current==='Unbewertet'){missing.push(name);return}
+   const line=name+' · '+prior+' → '+current;
+   if(current==='Widerspricht')alerts.push(prior===current?name+' widerspricht weiterhin':line);
+   else if(prior==='Bestätigt'&&current==='Neutral')alerts.push(line);
+   else if(prior!==current&&prior!=='Keine Daten')notes.push(line);
+  }
+  assess('edgefinder','EdgeFinder',p.edge==='Gemischt'||p.edge==='Neutral/unklar'?'Neutral':
+   pairDirectionalFactor(bias,p.edge,'Base stärker','Quote stärker'));
+  // "Widerspricht" and the driver answer refer to the analysis bias, which may differ from the trade.
+  assess('rates','Rates',p.rates==='Neutral'?'Neutral':p.rates==='Widerspricht'&&p.direction!==bias?'Unbewertet':
+   pairDirectionalFactor(bias,p.rates,'Bestätigt Long','Bestätigt Short'));
+  if(p.direction===bias&&p.driver==='Nein')alerts.push('Market Driver passt nicht zur Richtung');
+  else if(p.direction===bias&&p.driver==='Teilweise')notes.push('Market Driver passt nur teilweise');
+  else if(p.direction!==bias||p.driver!=='Ja')missing.push('Market Driver');
+ }else missing.push('Paarbewertung');
+ const before=entry.fundamentals?.riskRegime,after=m.fields?.riskRegime;
+ if(before&&after&&before!==after)notes.push('Marktregime · '+before+' → '+after);
+ if(!before||!after)missing.push('Marktregime');
+ return {date:m.date,alerts,notes,missing};
+}
+function thesisCheckHtml(t,m,compact=false){
+ const check=thesisCheck(t,m);
+ if(!check)return '';
+ const {message,alerts,notes,missing,date}=check;
+ const title=message||(alerts.length?'These prüfen':notes.length?'Kontext geändert':missing.length?'Vergleich unvollständig':'Kein neuer Widerspruch erkannt');
+ const when=date?' · Analyse vom '+dateFmt(date):'';
+ const reason=alerts[0]||notes[0];
+ if(compact)return '<div class="thesis-brief">'+badge(title,alerts.length?'warn':'neutral')+' '+esc((reason||'')+when)+'</div>';
+ const items=[...alerts,...notes].map(line=>'<li>'+esc(line)+'</li>').join('');
+ return '<section class="card card-pad thesis-review"><h3>These seit Einstieg'+esc(when)+'</h3>'+badge(title,alerts.length?'warn':'neutral')+
+  (items?'<ul>'+items+'</ul>':'')+(missing.length?'<p class="text-small">Offen oder nicht vergleichbar · '+esc(missing.join(', '))+'</p>':'')+
+  '<p class="text-small">Vergleich mit der gespeicherten Paarbewertung. Prüfe deine Invalidierung selbst.</p></section>';
+}
+function thesisText(t){
+ return {thesis:t.macroSnapshot?.pairs?.find(p=>p.pair===t.pair)?.thesis||t.fields?.thesis||'',invalidation:t.fields?.fundamentalInvalidation||''};
+}
 function tradeFocus(t){
  if(t.status==='Geschlossen')return '<section class="card card-pad"><h2>Abschluss</h2><p>'+esc(t.closedAt?dateFmt(t.closedAt):'Abschlussdatum fehlt')+' · '+(num(t.realizedR)===null?'Ergebnis offen':signed(num(t.realizedR),2)+' R')+'</p>'+btn('trade-journal','Journal ansehen')+'</section>';
  const opened=t.status==='Offen',pair=t.ratesEntry?.pair||t.pair||'';
- return (opened?tradePricingSinceEntryHtml(t)+pricingStand({date:localDate()},pair):'')+
-  '<section class="card card-pad"><h2>'+ (opened?'These beim Management':'These prüfen')+'</h2><p><strong>These</strong> · '+esc(t.macroSnapshot?.pairs?.find(p=>p.pair===pair)?.thesis||t.fields?.thesis||'Offen')+'</p><p><strong>Invalidierung</strong> · '+esc(t.fields?.fundamentalInvalidation||'Offen')+'</p>'+
-  (!opened?ideaContext(t):'')+(!t.fields?.stop?btn('trade-execution','Stop fehlt · Entry & Risiko'):'')+'</section>';
+ const frozen=opened&&t.ratesEntry?.management;
+ const text=frozen||thesisText(t);
+ return (opened?thesisCheckHtml(t,latestAnalysis()):'')+
+  '<section class="card card-pad"><h2>'+ (opened?(frozen?'These beim Einstieg':'These beim Management'):'These prüfen')+'</h2><p><strong>These</strong> · '+esc(text.thesis||'Offen')+'</p><p><strong>Invalidierung</strong> · '+esc(text.invalidation||'Offen')+'</p>'+
+  (!opened?ideaContext(t):'')+(!t.fields?.stop?btn('trade-execution','Stop fehlt · Entry & Risiko'):'')+'</section>'+(opened?tradePricingSinceEntryHtml(t)+pricingStand({date:localDate()},pair):'');
 }
 function tradeResearch(t){
  const pair=t.ratesEntry?.pair||t.pair;
