@@ -1,6 +1,6 @@
-@import url('./style.base.v5.6.43.css');
+@import url('./style.base.v5.6.44.css');
 
-/* v5.6.43 trade overview add-on */
+/* v5.6.44 trade overview add-on */
 .trade-fundamental-addon{margin-top:22px}
 .trade-fundamental-addon>.divider{margin:22px 0}
 .trade-addon-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
@@ -43,7 +43,6 @@
 .pair-screen-collapsible[open] .pair-screen-toggle:after{content:'−';font-size:20px}
 .pair-screen-collapsible[open]>summary{border-bottom:1px solid var(--line)}
 .pair-screen-collapsible>section.pair-screen{border:0;border-radius:0;margin:0;background:transparent}
-.v5612-prob-note{margin-top:12px!important;margin-bottom:0!important;color:var(--faint)!important;font-size:10px!important}
 
 @media (max-width:900px){.trade-cb-grid{grid-template-columns:1fr}}
 @media (max-width:620px){.trade-cb-facts{grid-template-columns:1fr}.trade-prob-grid{grid-template-columns:1fr}.trade-addon-heading{display:block}.trade-addon-heading>.pill{margin-top:8px}.pair-screen-collapsible>summary span:first-child{display:block}.pair-screen-collapsible>summary small{display:block;margin-top:3px}}
