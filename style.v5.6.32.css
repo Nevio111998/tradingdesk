@@ -1,6 +1,6 @@
-@import url('./style.base.v5.6.31.css');
+@import url('./style.base.v5.6.32.css');
 
-/* v5.6.31 trade overview add-on */
+/* v5.6.32 trade overview add-on */
 .trade-fundamental-addon{margin-top:22px}
 .trade-fundamental-addon>.divider{margin:22px 0}
 .trade-addon-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
@@ -140,3 +140,18 @@
 .dq-status small{display:block;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 @media(max-width:1050px){.dq-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.dq-grid{grid-template-columns:1fr}}
+
+/* Stop-based portfolio risk */
+.portfolio-home,.portfolio-preview,.portfolio-card{margin-bottom:16px}
+.portfolio-numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.portfolio-numbers>div,.portfolio-preview{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface2)}
+.portfolio-numbers span,.portfolio-numbers small,.portfolio-card small{font-size:12px;color:var(--muted)}
+.portfolio-numbers strong{display:block;font-size:18px;font-variant-numeric:tabular-nums;margin:5px 0;overflow-wrap:anywhere}
+.portfolio-warning{color:var(--amber);background:var(--amber-bg);padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.5;margin:10px 0}
+.portfolio-preview p,.portfolio-card p,.portfolio-home p{margin:8px 0;line-height:1.5}
+.portfolio-preview p:empty,.portfolio-card p:empty,.portfolio-home p:empty{display:none}
+.portfolio-card .analytics-table th:first-child{min-width:74px}
+.portfolio-card .analytics-table td{white-space:nowrap}
+.portfolio-card .analytics-table small{white-space:normal}
+#risk-results+.portfolio-preview,#risk-results+#portfolio-preview:not(:empty){margin-top:12px}
+@media(max-width:480px){.portfolio-numbers{grid-template-columns:1fr}}
