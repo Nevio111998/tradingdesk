@@ -229,3 +229,12 @@
 .entry-context dd{margin:4px 0 0;white-space:pre-wrap}
 .entry-context p{margin-bottom:0}
 @media(max-width:580px){.entry-context dl{grid-template-columns:1fr}}
+
+.analysis-summary{margin:16px 0}
+.analysis-summary summary{font-weight:600;cursor:pointer}
+.analysis-summary>div{border-top:1px solid var(--line);padding:8px 0}
+.analysis-summary small{color:var(--muted)}
+.analysis-changes{list-style:none;padding:0;margin:0}
+.analysis-changes li{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;padding:8px 0;font-size:14px;overflow-wrap:anywhere}
+.analysis-changes li+li{border-top:1px solid var(--line)}
+.analysis-changes strong{font-variant-numeric:tabular-nums}

@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.38';
+const BUILD_VERSION='5.6.39';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -174,6 +174,80 @@ function latestAnalysis(){return macroRecords().find(m=>m.date<=localDate())}
 function spreadAtReview(legs){
  if(!legs||legs.some(d=>!d||ratesInputIssue(d,'','yield2','Rendite')))return null;
  return Math.round((qualityNumber(legs[0].yield2).value-qualityNumber(legs[1].yield2).value)*1000)/10;
+}
+// Compare saved analyses independently of the user's last manual review.
+function analysisReference(m){
+ if(!validYieldDate(m?.date))return null;
+ return macroRecords().find(old=>old.id!==m.id&&validYieldDate(old.date)&&old.date<m.date)||null;
+}
+function analysisChanges(m,p,old,scores){
+ const pair=p.pair,base=pair.slice(0,3),quote=pair.slice(3);
+ const changes=[],skipped=[];
+ function snapshot(doc){
+  const a=doc.currencies?.[base]||{},b=doc.currencies?.[quote]||{};
+  const record=doc.pairs?.find(x=>x?.pair===pair)||{};
+  const values=ratesMatrixValues(a,b,record,{base,quote,a,b,events:doc.events||[]});
+  return {a,b,record,values,carry:pairCarry(doc,pair)?.bp,score:scores.get(doc.date+'|'+pair)};
+ }
+ const prev=snapshot(old),now=snapshot(m);
+ function metric(label,x,y,reason='',unit=' bp'){
+  if(!Number.isFinite(x)||!Number.isFinite(y)){
+   if(Number.isFinite(x)!==Number.isFinite(y))skipped.push(label+' · Wert fehlt am '+dateFmt(Number.isFinite(x)?m.date:old.date));
+   return;
+  }
+  if(reason){skipped.push(label+' · '+reason);return}
+  const before=roundedWeek(x),after=roundedWeek(y);
+  if(before===after)return;
+  const flip=before*after<0;
+  const show=v=>unit?signed(v,1):signed(v,0);
+  changes.push({label,text:show(before)+' → '+show(after)+unit,flip});
+ }
+ function note(label,x,y){
+  if(qualityPresent(x)&&qualityPresent(y)&&String(x).trim()!==String(y).trim())
+   changes.push({label,text:x+' → '+y,flip:false});
+ }
+ const r1=prev.values.repriceResult,r2=now.values.repriceResult;
+ const changed=key=>['a','b'].some(k=>prev[k][key]!==now[k][key]);
+ const horizon=comparableRepriceHorizon(r1.horizon);
+ const reason=!horizon||horizon!==comparableRepriceHorizon(r2.horizon)?'Horizont gewechselt oder unklar':
+  r1.source!==r2.source?'Manuelle und automatische Werte':
+  changed('pricingChangeMeeting')?'Sitzung gewechselt oder unklar':'';
+ metric('Relatives Repricing',r1.value,r2.value,reason);
+ metric('2Y-Differential',prev.values.spread,now.values.spread);
+ metric('EdgeFinder-Score',prev.score,now.score,'','');
+ metric('Carry',prev.carry,now.carry);
+ metric('3M Pricing',prev.values.diff3,now.values.diff3);
+ metric('12M Pricing',prev.values.diff12,now.values.diff12);
+ metric('Real Yield',prev.values.realDiff,now.values.realDiff,changed('realTenor')?'Referenz geändert':'');
+ note(base+' Zentralbankton',prev.a.tone,now.a.tone);
+ note(quote+' Zentralbankton',prev.b.tone,now.b.tone);
+ note('EdgeFinder-Bild',prev.record.edge,now.record.edge);
+ note('Bias',prev.record.direction,now.record.direction);
+ return {changes:changes.sort((a,b)=>Number(b.flip)-Number(a.flip)),skipped};
+}
+function analysisChangeList(changes){
+ return '<ul class="analysis-changes">'+changes.map(x=>'<li><span>'+esc(x.label)+'</span><strong>'+esc(x.text)+'</strong>'+(x.flip?badge('Vorzeichenwechsel','warn'):'')+'</li>').join('')+'</ul>';
+}
+function analysisComparison(m,pairs,home=false){
+ const old=analysisReference(m);
+ if(!old)return home?'':'<p class="text-small">Keine Analyse eines früheren Tages zum Vergleich vorhanden.</p>';
+ if(!pairs.length)return '';
+ const scores=window.FXEdgeFinder?.scoresForDays?.([old.date,m.date])||new Map();
+ const rows=pairs.map(p=>({p,...analysisChanges(m,p,old,scores)}));
+ const changed=rows.filter(x=>x.changes.length);
+ const title='Seit der letzten Analyse · '+dateFmt(old.date)+' → '+dateFmt(m.date);
+ if(home){
+  const entries=changed.map(({p,changes})=>'<div>'+btn('desk-pair',esc(p.pair),'ghost','data-pair-id="'+attr(p.id)+'"')+analysisChangeList(changes.slice(0,2))+
+   (changes.length>2?'<small>+'+(changes.length-2)+' weitere Änderungen</small>':'')+'</div>').join('');
+  return '<details class="card card-pad analysis-summary"><summary>'+title+' · '+changed.length+' von '+pairs.length+' beobachteten Paaren geändert</summary>'+
+   '<p class="text-small">Nur vergleichbare Werte. Öffne das Paar für alle Änderungen und Hinweise.</p>'+entries+'</details>';
+ }
+ const {p,changes,skipped}=rows[0];
+ const body=(changes.length?analysisChangeList(changes):'<p>Keine Änderung bei vergleichbaren Werten.</p>')+
+  (skipped.length?'<p class="text-small">Nicht verglichen · '+skipped.map(esc).join(' / ')+'</p>':'')+
+  '<p class="text-small">Base minus Quote. 3M und 12M sind rollierende Horizonte. EdgeFinder vergleicht den letzten gespeicherten Score je Analysetag in Zürcher Zeit.</p>';
+ const first=changes[0];
+ return pairDetailHtml(m.id,p.id,'analysis-delta',title,body,first?esc(first.label+' '+first.text)+(changes.length>1?' · +'+(changes.length-1)+' weitere':''):skipped.length?'Vergleich eingeschränkt':'Keine vergleichbare Änderung');
 }
 function reviewChanges(m,p){
  const basis=p.reviewBasis||p.lastPairReview?.basis;
@@ -348,7 +422,7 @@ function renderHome(){
  }
  const events=calendar.filter(e=>e&&qualityDate(e.at)?.end>=Date.now()&&(!pairs.length||pairs.some(pair=>eventCurrenciesMatch(e,pair.slice(0,3),pair.slice(3))))).sort((a,b)=>qualityDate(a.at).start-qualityDate(b.at).start);
  const actions=m?btn('week-open','Aktuelle Wochenanalyse öffnen','primary')+btn('desk-pairs','Paar-Screener öffnen'):'';
- return pageHead('Workspace','Heute',dateFmt(localDate()),actions)+dataQualityPanel(m,pairs)+renderTradeBalance()+'<div class="panel-grid"><div class="list-stack">'+
+ return pageHead('Workspace','Heute',dateFmt(localDate()),actions)+dataQualityPanel(m,pairs)+(m?analysisComparison(m,watch,true):'')+renderTradeBalance()+'<div class="panel-grid"><div class="list-stack">'+
  card('Erneut prüfen',reviews.map(({p,changes})=>btn('desk-pair',esc(p.pair)+' · '+esc(changes[0])+(changes.length>1?' · Weitere Änderungen':''),'outline',`data-pair-id="${attr(p.id)}"`)).join(' ')||'<p>Keine erfasste Änderung bei deinen beobachteten Paaren.</p>')+
  card('Wochenanalyse',m?recordRow(m):btn('new-macro','Morgenanalyse starten','primary'))+
  card('Nächste Termine',events.length?'<ul>'+events.map(e=>'<li>'+esc(e.currency||'Global')+' · '+esc(e.title||'Termin')+' · '+esc(qualityDate(e.at).dayOnly?dateFmt(e.at):dateTimeFmt(e.at))+'</li>').join('')+'</ul>':'<p>Keine anstehenden Termine für die aktuelle Auswahl erfasst.</p>')+
@@ -1686,7 +1760,7 @@ function pairScreenSummary(m,p){
  const history=reports.length?pairDetailHtml(m.id,p.id,'reports','Gespeicherte Makroberichte',reports.map(r=>'<p><strong>'+esc(dateTimeFmt(r.as_of))+' · '+esc(r.decision)+'</strong><br>'+esc(r.summary)+'</p>').join('')):'';
  const path=pairMeetingPath(m,p.pair);
  const facts=[['EdgeFinder-Bias',edge],['Renditespread (Base − Quote)',spread===null?'Nicht berechnet':signed(spread,1)+' bp'],['These',p.thesis],['Invalidierung',p.invalidation]];
- return `<button type="button" class="button button-ghost" data-pair-screen-back>← Zum Paar-Screener</button><h2>${esc(p.pair)} · Entscheidung</h2><dl>${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'Offen')}</dd></div>`).join('')}</dl><p>Nächster High-Impact-Termin ab Analyse-Datum · ${pairScreenEvent(event)}</p><p><strong>Seit deiner letzten Prüfung</strong> · ${esc(changes[0]||((p.reviewBasis||p.lastPairReview?.basis)?'Keine Änderung':'Kein Vergleichsstand erfasst'))}</p>${changes.length>1?pairDetailHtml(m.id,p.id,'changes','Alle Änderungen','<ul>'+changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>'):''}<div class="inline-actions">${btn('pair-watch',p.status==='Watchlist'?'Auf der Watchlist':'Auf Watchlist','outline',p.status==='Watchlist'?'disabled':'')}${btn('create-trade-from-pair','Trade-Idee erstellen','primary')}${btn('pair-research','Zweitmeinung einholen')}</div>${pricingStand(m,p.pair)}${carryHtml(pairCarry(m,p.pair),p.pair,p.direction==='Long Bias'?'Long':p.direction==='Short Bias'?'Short':'')}${pairProbabilityHtml(m,p.pair)}${pairHistoryHtml(p.pair,pairRatesHistory(m,p.pair),"Gespeicherte Beobachtungen")}<p><strong>Sitzungstreiber</strong> · ${esc(pairDriverText(p.pair,p.direction,path))}</p>${pairMeetingHtml(p.pair,path)}${history}`;
+ return `<button type="button" class="button button-ghost" data-pair-screen-back>← Zum Paar-Screener</button><h2>${esc(p.pair)} · Entscheidung</h2><dl>${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'Offen')}</dd></div>`).join('')}</dl><p>Nächster High-Impact-Termin ab Analyse-Datum · ${pairScreenEvent(event)}</p>${analysisComparison(m,[p])}<p><strong>Seit deiner letzten Prüfung</strong> · ${esc(changes[0]||((p.reviewBasis||p.lastPairReview?.basis)?'Keine Änderung':'Kein Vergleichsstand erfasst'))}</p>${changes.length>1?pairDetailHtml(m.id,p.id,'changes','Alle Änderungen','<ul>'+changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>'):''}<div class="inline-actions">${btn('pair-watch',p.status==='Watchlist'?'Auf der Watchlist':'Auf Watchlist','outline',p.status==='Watchlist'?'disabled':'')}${btn('create-trade-from-pair','Trade-Idee erstellen','primary')}${btn('pair-research','Zweitmeinung einholen')}</div>${pricingStand(m,p.pair)}${carryHtml(pairCarry(m,p.pair),p.pair,p.direction==='Long Bias'?'Long':p.direction==='Short Bias'?'Short':'')}${pairProbabilityHtml(m,p.pair)}${pairHistoryHtml(p.pair,pairRatesHistory(m,p.pair),"Gespeicherte Beobachtungen")}<p><strong>Sitzungstreiber</strong> · ${esc(pairDriverText(p.pair,p.direction,path))}</p>${pairMeetingHtml(p.pair,path)}${history}`;
 }
 // Selection belongs to this view only. Never write it into the analysis or trade.
 const compareSelections=new Map();
