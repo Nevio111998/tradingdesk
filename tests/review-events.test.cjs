@@ -40,7 +40,7 @@ function runtime() {
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={tradeFocus,captureRatesEntry,thesisCheck,thesisCheckHtml,pairScreenSummary,pairFactorGroups,tradeFactorSummary,analysisComparison,analysisReference,renderMacroOverview,applyMacro,tradeMarketContext,chooseComparison,comparisonBody,pairScreenTable,pairRatesMatrixHtml,pairScreenRates,spreadHtml,state,D,pairNeedsReview,pairBasis,rememberPairBasis,captureExistingPairReviews,handlePairCheck,relevantPairEvents,selectedPairEvent,pairEventPicker,pairScreenData,tradeEventChanges,tradeCatalystSummary,tradeEventSyncNotice,tradeEventSyncModal,syncTradeEvents,rekeyCopiedEvents,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={eventTiming,eventRiskHtml,tradeFocus,captureRatesEntry,thesisCheck,thesisCheckHtml,pairScreenSummary,pairFactorGroups,tradeFactorSummary,analysisComparison,analysisReference,renderMacroOverview,applyMacro,tradeMarketContext,chooseComparison,comparisonBody,pairScreenTable,pairRatesMatrixHtml,pairScreenRates,spreadHtml,state,D,pairNeedsReview,pairBasis,rememberPairBasis,captureExistingPairReviews,handlePairCheck,relevantPairEvents,selectedPairEvent,pairEventPicker,pairScreenData,tradeEventChanges,tradeCatalystSummary,tradeEventSyncNotice,tradeEventSyncModal,syncTradeEvents,rekeyCopiedEvents,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
   const addon=read('app.v'+JSON.parse(read('build-info.json')).version+'.js');
   vm.runInContext(addon.split('  const observer=new MutationObserver')[0]+'window.test.addonHtml=addonHtml;})();',context);
@@ -236,6 +236,58 @@ select(m);
  assert.match(rt.thesisCheckHtml(t,{...analysis,date:'2020-05-14',updatedAt:'2020-05-14T11:00:00Z'}),/These prüfen/);
  assert.match(rt.thesisCheckHtml(t,{...analysis,pairs:[]}),/Paarbewertung/);
  assert.equal(JSON.stringify([t.ratesEntry,t.analyticsEntry]),frozen);
+ select(m);
+}
+{
+ const clock=Date.parse('2026-12-14T09:00:00Z'),hour=3600000;
+ const at=h=>new Date(clock+h*hour).toISOString();
+ for(const [h,band] of [[0,'six'],[6,'six'],[6.01,'day'],[24,'day'],[24.1,'two'],[48,'two'],[48.1,'later']]){
+  assert.equal(rt.eventTiming(at(h),clock).band,band);
+ }
+ assert.equal(rt.eventTiming(at(-1),clock),null);
+ assert.equal(rt.eventTiming('2026-02-31',clock),null);
+ assert.equal(rt.eventTiming('2026-12-14',clock).band,'unknown');
+ const calendar=rt.defaultRecord('macro');
+ const event={title:'CPI <UK>',currency:'GBP',at:at(4),impact:'High',id:'evt'};
+ calendar.events=[event,{...event,id:'copy'},{...event,id:'past',at:at(-1),title:'Past'},
+  {...event,id:'low',impact:'Medium',title:'Medium'},{...event,id:'future',at:at(60),title:'Later'},
+  {...event,id:'usd',currency:'USD',title:'USD only'},{...event,id:'global',currency:'Global',title:'Summit',at:at(12)}];
+ calendar.pairs.find(x=>x.pair==='GBPAUD').status='Watchlist';
+ const trades=['GBPJPY','GBPCAD','GBPCHF','EURGBP'].map((pair,i)=>({...rt.defaultRecord('trade'),pair,direction:'Long',status:'Offen'}));
+ trades[0].events=[{...event,id:'linked',sourceMacro:calendar.id,sourceEvent:'evt',at:at(1),title:'Old time'}];
+ const idea={...rt.defaultRecord('trade'),pair:'GBPUSD',status:'Idee'};
+ const closed={...idea,id:'closed',status:'Geschlossen'};
+ const watch={...idea,id:'watch',pair:'GBPNZD',status:'Watchlist'};
+ rt.state.records=[calendar,...trades,idea,closed,watch];
+ const before=JSON.stringify(rt.state.records);
+ const html=rt.eventRiskHtml(calendar,null,clock);
+ assert.equal(html.match(/CPI &lt;UK&gt;/g).length,1);
+ assert.match(html,/4 offene Trades · 3 × GBP Long · 1 × GBP Short/);
+ assert.match(html,/GBPAUD · Watchlist/);
+ assert.match(html,/GBPNZD · Long · Watchlist/);
+ assert.match(html,/In 4 Std./);
+ assert.match(html,/Summit/);
+ assert.doesNotMatch(html,/Old time|GBPUSD|Medium|Past|Later|USD only/);
+ assert.equal(rt.eventRiskHtml(calendar,closed,clock),'');
+ const planned=rt.eventRiskHtml(calendar,idea,clock);
+ assert.match(planned,/USD only/);
+ assert.match(planned,/CPI &lt;UK&gt;/);
+ assert.equal(JSON.stringify(rt.state.records),before);
+ const older={...calendar,id:'earlier',events:[{...event,at:at(1)}]};
+ rt.state.records.push(older);
+ trades[0].events[0].sourceMacro=older.id;
+ assert.doesNotMatch(rt.eventRiskHtml(calendar,trades[0],clock),/In 1 Std/);
+ trades[0].events[0].sourceMacro=calendar.id;
+ calendar.events=[];
+ assert.equal(rt.eventRiskHtml(calendar,null,clock),'');
+ calendar.currencies.GBP={nextMeetingDate:'2026-12-15'};
+ assert.match(rt.eventRiskHtml(calendar,null,clock),/Uhrzeit offen/);
+ calendar.events=[{...event,title:'BoE Zinsentscheid',at:at(24)}];
+ assert.equal(rt.eventRiskHtml(calendar,null,clock).match(/Zinsentscheid/g).length,1);
+ trades[0].events.push({...event,title:'Privater Termin',at:at(2)});
+ assert.match(rt.eventRiskHtml(calendar,trades[0],clock),/Privater Termin/);
+ assert.doesNotMatch(rt.eventRiskHtml(calendar,trades[1],clock),/Privater Termin/);
+ assert.equal(rt.eventRiskHtml(calendar,null,clock+25*hour),'');
  select(m);
 }
 // Render rates with missing metadata and retain real calculation blockers.

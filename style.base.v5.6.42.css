@@ -250,3 +250,15 @@
 .thesis-review h3{margin:0 0 10px}
 .thesis-review li+li{margin-top:6px}
 .thesis-review p:last-child{margin-bottom:0}
+
+.event-risk{margin:14px 0;overflow-wrap:anywhere}
+.event-risk h3,.event-risk ul{padding:0;margin:0}
+.event-risk-row{display:grid;gap:6px;padding:12px 0;font-size:14px}
+.event-risk-row+.event-risk-row{border-top:1px solid var(--line)}
+.event-risk p:last-child{margin:4px 0 0}
+.event-clock{display:inline-block;border-radius:6px;padding:4px 8px;background:var(--surface2);font-weight:600;margin-right:6px;font-variant-numeric:tabular-nums}
+.event-six{background:var(--red-bg);color:var(--red)}
+.event-day{background:#ffe2c5;color:#873c00}
+.event-two{background:#fff3b6;color:#705400}
+.event-targets{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.event-targets button{font-size:13px}
