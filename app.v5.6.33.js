@@ -1,8 +1,8 @@
-/* Tradingdesk v5.6.32 add-on: live trade fundamentals, daily meeting-probability deltas and collapsible pair screener. */
+/* Tradingdesk v5.6.33 add-on: live trade fundamentals, daily meeting-probability deltas and collapsible pair screener. */
 'use strict';
 (() => {
-  const ADDON_VERSION='5.6.32';
-  const CORE_VERSION='5.6.32';
+  const ADDON_VERSION='5.6.33';
+  const CORE_VERSION='5.6.33';
   const BANKS={USD:'Federal Reserve',EUR:'Europäische Zentralbank',GBP:'Bank of England',JPY:'Bank of Japan',AUD:'Reserve Bank of Australia',NZD:'Reserve Bank of New Zealand',CAD:'Bank of Canada',CHF:'Schweizerische Nationalbank'};
   let dbPromise=null,timer=null,retryTimer=null,lastSig='';
 
@@ -15,13 +15,6 @@
   const dateTimeFmt=v=>{if(!has(v))return '–';const d=new Date(v);return Number.isNaN(d.getTime())?String(v):new Intl.DateTimeFormat('de-CH',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(d)};
 
   function pill(text,tone='neutral'){return `<span class="pill ${tone}">${esc(text)}</span>`}
-  function label(v,mode,base,quote){
-    if(v===null)return ['Nicht berechnet','neutral'];
-    if(Math.abs(v)<0.05)return ['Neutral','neutral'];
-    if(mode==='tightening')return v>0?[`Mehr Straffung ${base}`,'good']:[`Mehr Straffung ${quote}`,'bad'];
-    if(mode==='level')return v>0?[`Höheres Niveau ${base}`,'good']:[`Höheres Niveau ${quote}`,'bad'];
-    return v>0?[`Für ${base}`,'good']:[`Für ${quote}`,'bad'];
-  }
   function openDb(){
     if(dbPromise)return dbPromise;
     dbPromise=new Promise((resolve,reject)=>{
@@ -65,20 +58,7 @@
   function metrics(source,base,quote,a,b){
     const pair=(source?.pairs||[]).find(p=>String(p?.pair||'').toUpperCase().replace('/','')===base+quote)||{};
     const values=window.FXRateMatrix(a,b,pair,{base,quote,a,b,events:source.events||[]});
-    const result=values.repriceResult;
-    const repricingNote=result.source==='auto'
-      ?base+' Wochenänderung − '+quote+' Wochenänderung ('+result.horizon+')'
-      :result.source==='manual'?'Manueller Override aus der Paaranalyse: '+result.reason:result.issues.join(' · ');
-    return {...values,currentSpread:values.spread,repricing:result.value,repricingNote};
-  }
-  function matrixCard(group,title,value,mode,base,quote,suffix='bp',extra=''){
-    const [lab,tone]=label(value,mode,base,quote);
-    const val=value===null?'Nicht berechnet':`${value>0?'+':''}${value.toFixed(1)} ${suffix}${extra}`;
-    return `<div class="matrix-item"><small>${esc(group)}</small><strong>${esc(title)}</strong><span>${esc(val)}</span>${pill(lab,tone)}</div>`;
-  }
-  function detailRow(title,value,note,mode,base,quote,extra=''){
-    const [lab,tone]=label(value,mode,base,quote);
-    return `<div class="mini-row"><span>${esc(title)}<small>${esc(note)}</small></span><strong>${value===null?'Nicht berechnet':esc(`${value>0?'+':''}${value.toFixed(1)} bp${extra}`)} ${pill(lab,tone)}</strong></div>`;
+    return values;
   }
   function qualityWarnings(a,b,m){
     const out=[...m.realIssues,...m.repriceResult.issues];
@@ -91,32 +71,16 @@
   function addonHtml(t,source,isLive){
     const pair=String(t?.pair||'').toUpperCase().replace('/',''),base=pair.slice(0,3),quote=pair.slice(3,6);
     if(!source?.currencies||pair.length!==6||!source.currencies[base]||!source.currencies[quote])return `<div id="trade-fundamentals-v5612" class="trade-fundamental-addon"><div class="divider"></div><h3>Rates & Zentralbanken</h3><div class="alert warn"><strong>Keine passende Morgenanalyse verfügbar.</strong><p>Verknüpfe eine Morgenanalyse mit diesem Trade. Danach erscheinen hier Rates-Matrix, Zentralbank-Ton und Sitzungswahrscheinlichkeiten für Base und Quote.</p></div></div>`;
-    const a=source.currencies[base]||{},b=source.currencies[quote]||{},m=metrics(source,base,quote,a,b),warnings=qualityWarnings(a,b,m),repricingExtra=m.repricingNote.startsWith('Manueller Override')?' · manuell':'';
+    const a=source.currencies[base]||{},b=source.currencies[quote]||{},m=metrics(source,base,quote,a,b),warnings=qualityWarnings(a,b,m);
+    const {cards,details}=window.FXRatesView(m,{base,quote,a,b});
     const sourceText=t.ratesEntry?'Stand bei Trade-Eröffnung':isLive?'Aktuelle Morgenanalyse':'Stand bei Trade-Übernahme';
     const sourceTone=isLive?'neutral':'blue';
     return `<div id="trade-fundamentals-v5612" class="trade-fundamental-addon">
       <div class="divider"></div>
       <div class="trade-addon-heading"><div><h3>Rates-Bestätigungsmatrix</h3><p>${esc(sourceText)} · ${esc(base)} vs. ${esc(quote)} · Analyse ${esc(dateFmt(source.date))}${source.updatedAt?' · aktualisiert '+esc(dateTimeFmt(source.updatedAt)):''}${!isLive&&source.attachedAt?' · übernommen '+esc(dateTimeFmt(source.attachedAt)):''}</p></div>${pill(isLive?'Aktuelle Analyse':'Gespeicherter Stand',sourceTone)}</div><p class="text-small">${t.ratesEntry?'Gespeichert beim ersten Wechsel auf Offen · '+esc(dateTimeFmt(t.ratesEntry.at)):isLive?'Deine gespeicherten Angaben aus der verknüpften Morgenanalyse, kein automatischer Marktdatenfeed. Der Stand bei Trade-Übernahme bleibt separat erhalten.':'Die Originalanalyse ist nicht verfügbar. Angezeigt wird ausschliesslich die gespeicherte Kopie vom Übernahmezeitpunkt.'}</p>
-      <div class="matrix-grid trade-rates-matrix">
-        ${matrixCard('Zinsmomentum','Relatives Repricing',m.repricing,'support',base,quote,'bp',repricingExtra)}
-        ${matrixCard('Zinsmomentum','2Y Δ 1W',m.spreadDelta1,'support',base,quote)}
-        ${matrixCard('Zinsmomentum','2Y Δ 2W',m.spreadDelta2,'support',base,quote)}
-        ${matrixCard('Zinsniveau',['3M Pricing',a.pricing3mNote&&base+' '+a.pricing3mNote,b.pricing3mNote&&quote+' '+b.pricing3mNote].filter(Boolean).join(' · '),m.diff3,'tightening',base,quote)}
-        ${matrixCard('Zinsniveau','12M Pricing',m.diff12,'tightening',base,quote)}
-        ${matrixCard('Zinsniveau','Real Yield absolut',m.realDiff,'level',base,quote)}
-      </div>
+      ${cards}
       ${warnings.length?`<details class="trade-addon-details"><summary>Datenqualität · ${warnings.length} Hinweise</summary><div class="trade-addon-detail-body"><ul>${warnings.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></details>`:''}
-      <details class="trade-addon-details"><summary>Weitere Rates-Details</summary><div class="trade-addon-detail-body"><div class="mini-table">
-        ${detailRow('3M-Pricing-Differential',m.diff3,'Base Pricing − Quote Pricing über 3M','tightening',base,quote)}
-        ${detailRow('12M-Pricing-Differential',m.diff12,'Base Pricing − Quote Pricing über 12M','tightening',base,quote)}
-        ${detailRow('Relatives Repricing ggü. Vorwoche',m.repricing,m.repricingNote,'support',base,quote,repricingExtra)}
-        ${detailRow('Erwartetes Leitzins-Differential 3M',m.exp3,'Aktueller Leitzins-Spread + 3M Pricing-Differential','level',base,quote)}
-        ${detailRow('Erwartetes Leitzins-Differential 12M',m.exp12,'Aktueller Leitzins-Spread + 12M Pricing-Differential','level',base,quote)}
-        ${detailRow('2Y-Differential jetzt',m.currentSpread,'Base 2Y − Quote 2Y','level',base,quote)}
-        ${detailRow('2Y-Repricing vs. 1W',m.spreadDelta1,'Spread-Veränderung seit vor 1 Woche','support',base,quote)}
-        ${detailRow('2Y-Repricing vs. 2W',m.spreadDelta2,'Spread-Veränderung seit vor 2 Wochen','support',base,quote)}
-        ${detailRow('Real-Yield-Differential',m.realDiff,'EdgeFinder Real Yield Base − Quote','level',base,quote)}
-      </div></div></details>
+      <details class="trade-addon-details"><summary>Weitere Rates-Details</summary><div class="trade-addon-detail-body">${details}</div></details>
       <div class="trade-addon-heading trade-cb-title"><div><h3>Zentralbanken & Sitzungswahrscheinlichkeiten</h3><p>Aktueller Ton und Hike/Hold/Cut-Pricing beider Währungen. Aktueller und vorheriger Stand jeweils in %.</p></div></div>
       <div class="trade-cb-grid">${bankCard(base,a)}${bankCard(quote,b)}</div>
     </div>`;
@@ -144,7 +108,7 @@
       const old=document.getElementById('trade-fundamentals-v5611');if(old)old.remove();
       if(existing)existing.replaceWith(node);else target.appendChild(node);
       lastSig=sig;
-    }catch(err){console.warn('v5.6.32 fundamentals add-on:',err)}
+    }catch(err){console.warn('v5.6.33 fundamentals add-on:',err)}
   }
 
   function patchProbabilityLabels(){

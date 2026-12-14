@@ -40,8 +40,10 @@ function runtime() {
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={pairRatesMatrixHtml,pairScreenRates,spreadHtml,state,D,pairNeedsReview,pairBasis,rememberPairBasis,captureExistingPairReviews,handlePairCheck,relevantPairEvents,selectedPairEvent,pairEventPicker,pairScreenData,tradeEventChanges,tradeCatalystSummary,tradeEventSyncNotice,tradeEventSyncModal,syncTradeEvents,rekeyCopiedEvents,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={pairScreenTable,pairRatesMatrixHtml,pairScreenRates,spreadHtml,state,D,pairNeedsReview,pairBasis,rememberPairBasis,captureExistingPairReviews,handlePairCheck,relevantPairEvents,selectedPairEvent,pairEventPicker,pairScreenData,tradeEventChanges,tradeCatalystSummary,tradeEventSyncNotice,tradeEventSyncModal,syncTradeEvents,rekeyCopiedEvents,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
+  const addon=read('app.v'+JSON.parse(read('build-info.json')).version+'.js');
+  vm.runInContext(addon.split('  const observer=new MutationObserver')[0]+'window.test.addonHtml=addonHtml;})();',context);
   const api = context.window.test;
   api.state.db = db;
   return { ...api, element, listeners, storage, detailNodes,syncNodes };
@@ -64,6 +66,39 @@ for(const pair of ['EURUSD','USDCHF']){
  const html=rt.pairRatesMatrixHtml(m,m.pairs.find(p=>p.pair===pair));
  assert(!/indikativ|datenqualität|qualitätswarn|metadaten/i.test(html));
  assert(html.includes('0.0 bp'));
+}
+{
+ const sample=clone(m),p=sample.pairs.find(p=>p.pair==='EURUSD');
+ sample.carry={day:sample.date,values:{EURUSD:-35}};
+ sample.currencies.EUR.yield2='2.12';
+ rt.pairScreen.query='EURUSD';
+ const screen=rt.pairScreenTable(sample);
+ assert.match(screen,/2Y Δ 1W[^>]*><span[^>]*>\+12.0 bp/);
+ assert.match(screen,/Carry"><span[^>]*>-35.0 bp/);
+ rt.pairScreen.comparison='meeting';
+ assert.match(rt.pairScreenTable(sample),/Nächste Sitzung · Δ 1W/);
+ rt.pairScreen.comparison='yield';
+ delete sample.currencies.USD.yield2Prev;
+ delete sample.carry;
+ assert.match(rt.pairScreenTable(sample),/2Y Δ 1W">–<\/td>\s*<td data-label="Carry">–/);
+ rt.pairScreen.query='';
+ sample.currencies.EUR.pricingChangeHorizon='3M';
+ p.repriceOverrideValue='-6.5';
+ p.repriceOverrideReason='Test <Grund>';
+ const entry=clone(sample);
+ sample.currencies.EUR.pricing3m='99';
+ const trade=rt.addonHtml({pair:p.pair,ratesEntry:{at:sample.date}},entry,false);
+ assert.match(trade,/Stand bei Trade-Eröffnung/);
+ assert.doesNotMatch(trade,/89.0 bp/);
+ for(const html of [trade,rt.pairRatesMatrixHtml(entry,p)]){
+  assert.equal(html.match(/class="matrix-item"/g).length,6);
+  assert.match(html,/-6.5 bp · Manuell begründet/);
+  assert.match(html,/Test &lt;Grund&gt;/);
+  assert.match(html,/0.0 bp/);
+  assert.equal(html.match(/2Y-Repricing vs. 2W/g).length,1);
+  assert(html.indexOf('Weitere Rates-Details')<html.indexOf('2Y-Repricing vs. 2W'));
+  assert.match(html,/Erwartetes Leitzins-Differential 12M/);
+ }
 }
 assert(!/indikativ/i.test(rt.pairScreenRates({value:5,horizon:'12M',indicative:true,source:'auto'})));
 m.currencies.USD.pricingChangeHorizon='3M';

@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.32';
+const BUILD_VERSION='5.6.33';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -1071,7 +1071,7 @@ function pairList(m){
 function pairData(m,id){return pairList(m).find(x=>x.id===id)||null}
 function biasTone(v){return String(v||'').includes('Long')||String(v||'').includes('Bestätigt')?'good':String(v||'').includes('Short')||String(v||'').includes('Widerspricht')?'bad':String(v||'').includes('Nicht')?'warn':'neutral'}
 function pairField(id,key,label,type='text',placeholder='',choices=null,hint='',span='',extra=''){const p=pairData(state.record,id)||{};return field(`pairs.${id}.${key}`,label,type,placeholder,choices,hint,span,get(p,key),extra)}
-const pairScreen={query:'',filter:'Alle',sort:'Paar'};
+const pairScreen={query:'',filter:'Alle',sort:'Paar',comparison:'yield'};
 function stableValue(value){
  if(Array.isArray(value))return value.map(stableValue);
  if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,stableValue(value[k])]));
@@ -1127,10 +1127,10 @@ function syncTradeEvents(){
 }
 function pairScreenData(m,p){
  const base=p.pair.slice(0,3),quote=p.pair.slice(3),a=m.currencies?.[base]||{},b=m.currencies?.[quote]||{};
- const rates=relativeRepricingResult(a,b,p,{base,quote,a,b,events:m.events||[]});
+ const {repriceResult:rates,spreadDelta1}=ratesMatrixValues(a,b,p,{base,quote,a,b,events:m.events||[]});
  const ref=qualityDate(m.date);
  const event=ref?(m.events||[]).filter(e=>e&&e.impact==='High'&&eventCurrenciesMatch(e,base,quote)).map(e=>({e,date:qualityDate(e.at)})).filter(x=>x.date&&x.date.day>=ref.day).sort((x,y)=>x.date.start-y.date.start)[0]:null;
- return {p,rates,event};
+ return {p,rates,event,spreadDelta1};
 }
 function pairScreenRows(m){
  const query=pairScreen.query.toUpperCase().replace(/[^A-Z]/g,'');
@@ -1144,7 +1144,27 @@ function pairScreenRows(m){
 }
 function pairScreenRates(r){return r.value===null?'Nicht berechnet':signed(r.value,1)+' bp'+(r.horizon?' · '+r.horizon:'')+(r.source==='manual'?' · manuell':'');}
 function pairScreenEvent(x){return x?esc(x.e.title||'High-Impact-Ereignis')+'<small>'+esc(x.date.dayOnly?dateFmt(x.e.at):dateTimeFmt(x.e.at))+'</small>':'Kein High-Impact-Termin erfasst';}
-function pairScreenTable(m){const rows=pairScreenRows(m);const weeks=Object.fromEntries(C.map(c=>[c,meetingWeek(m,c)]));return `<p class="pair-screen-count" role="status">${rows.length} von ${pairList(m).length} Paaren · Auswahl: ${esc(pairData(m,state.pairId)?.pair||'–')}</p><table class="pair-screen-table"><caption class="sr-only">Alle Paare im Blick</caption><thead><tr><th>Paar</th><th>Bias / Confidence</th><th>Relatives Repricing</th><th>Nächste Sitzung · Δ zur Vorwoche</th><th>EdgeFinder</th><th>Status</th><th>Nächstes High-Impact-Ereignis</th></tr></thead><tbody>${rows.map(({p,rates,event})=>`<tr class="${p.id===state.pairId?'selected':''}"><td data-label="Paar"><button type="button" class="pair-screen-open" data-pair-tab="${attr(p.id)}" aria-pressed="${p.id===state.pairId}">${esc(p.pair)}</button></td><td data-label="Bias / Confidence">${esc(p.direction||'Unbewertet')}<small>${esc(p.confidence||'Nicht erfasst')}</small></td><td data-label="Relatives Repricing">${esc(pairScreenRates(rates))}</td><td data-label="Sitzungs-Repricing 1W">${esc(weeklyPairText(weeks[String(p.pair||'').slice(0,3)],weeks[String(p.pair||'').slice(3)]))}</td><td data-label="EdgeFinder">${esc(p.edge||'Unbewertet')}</td><td data-label="Status">${esc(p.status||'Ungeprüft')}${pairNeedsReview(m,p)?'<small>Grundlage geändert · neu prüfen</small>':''}</td><td data-label="High Impact">${pairScreenEvent(event)}</td></tr>`).join('')||'<tr><td colspan="7">Keine Paare passen zur Auswahl. Suche oder Filter ändern.</td></tr>'}</tbody></table>`;}
+function pairScreenTable(m){
+ const rows=pairScreenRows(m),meetings=pairScreen.comparison==='meeting';
+ const weeks=meetings?Object.fromEntries(C.map(c=>[c,meetingWeek(m,c)])):null;
+ const changeTitle=meetings?'Nächste Sitzung · Δ 1W':'2Y Δ 1W';
+ const body=rows.map(({p,rates,event,spreadDelta1})=>{
+  const base=p.pair.slice(0,3),quote=p.pair.slice(3);
+  const change=meetings?esc(weeklyPairText(weeks[base],weeks[quote])):pricingBpHtml(spreadDelta1);
+  return `<tr class="${p.id===state.pairId?'selected':''}">
+   <td data-label="Paar"><button type="button" class="pair-screen-open" data-pair-tab="${attr(p.id)}" aria-pressed="${p.id===state.pairId}">${esc(p.pair)}</button></td>
+   <td data-label="EdgeFinder">${esc(p.edge||'Unbewertet')}</td>
+   <td data-label="Relatives Repricing">${esc(pairScreenRates(rates))}</td>
+   <td data-label="${changeTitle}">${change}</td>
+   <td data-label="Carry">${pricingBpHtml(pairCarry(m,p.pair)?.bp)}</td>
+   <td data-label="Bias / Confidence">${esc(p.direction||'Unbewertet')}<small>${esc(p.confidence||'Nicht erfasst')}</small></td>
+   <td data-label="Status">${esc(p.status||'Ungeprüft')}${pairNeedsReview(m,p)?'<small>Grundlage geändert · neu prüfen</small>':''}</td>
+   <td data-label="High Impact">${pairScreenEvent(event)}</td></tr>`;
+ }).join('');
+ return `<p class="pair-screen-count" role="status">${rows.length} von ${pairList(m).length} Paaren · Auswahl: ${esc(pairData(m,state.pairId)?.pair||'–')}</p>
+ <table class="pair-screen-table"><caption class="sr-only">Alle Paare im Blick</caption><thead><tr><th>Paar</th><th>EdgeFinder</th><th>Relatives Repricing</th><th>${changeTitle}</th><th>Carry</th><th>Bias / Confidence</th><th>Status</th><th>Nächster High-Impact-Termin</th></tr></thead>
+ <tbody>${body||'<tr><td colspan="8">Keine Paare passen zur Auswahl. Suche oder Filter ändern.</td></tr>'}</tbody></table>`;
+}
 const pairHistoryMetrics=[
  ['next','Nächste Sitzung'],['quarter','3M-Pricing'],['year','12M-Pricing'],['selected','Relatives Repricing'],
  ['policy3','Erwarteter Leitzinsabstand 3M'],['policy12','Erwarteter Leitzinsabstand 12M'],
@@ -1628,7 +1648,7 @@ function refreshPairScreen(){const m=current();if(!m||m.kind!=='macro')return;co
 function renderPairShortlist(m){
  const pairs=pairList(m);state.pairId=pairs.some(p=>p.id===state.pairId)?state.pairId:pairs[0]?.id;
  const stats=macroPairStats(m),p=pairData(m,state.pairId);
- return `<div class="review-strip pair-review-strip">${[['Paare',stats.pairs],['Kandidaten',pairList(m).filter(p=>p.status==='Kandidat').length],['Watchlist',stats.watch],['Bereit',stats.ready]].map(([k,v])=>`<div class="review-cell"><div class="label">${k}</div><div class="value">${v}</div></div>`).join('')}</div><section class="card pair-screen"><h2>FX Paar-Screener</h2><p>Alle Paare im Blick. Bias und Status sind deine Bewertungen. Repricing zeigt die relative Erwartungsänderung; es ist keine Trade-Empfehlung.</p><div class="pair-screen-controls"><label>Paar suchen<input type="search" id="pair-screen-search" placeholder="z. B. CHF oder EURUSD" value="${attr(pairScreen.query)}"></label><label>Filter<select id="pair-screen-filter">${['Alle','Ungeprüft','Kandidaten','Watchlist','Long','Short','Neutral','Bereit','Verworfen'].map(x=>`<option${x===pairScreen.filter?' selected':''}>${x}</option>`).join('')}</select></label><label>Sortierung<select id="pair-screen-sort">${[['Paar','Paar A–Z'],['Repricing','Absolutes Repricing (bp)'],['Status','Status: Bereit zuerst']].map(([v,t])=>`<option value="${v}"${v===pairScreen.sort?' selected':''}>${t}</option>`).join('')}</select></label></div><p class="pair-screen-note">Repricing: Base minus Quote, nach Betrag sortiert. Nicht berechnete Werte stehen zuletzt. Berechnungsdetails stehen unter Weitere Rates-Details. Termine beziehen sich auf das Analyse-Datum ${esc(dateFmt(m.date))}.</p><div id="pair-screen-results">${pairScreenTable(m)}</div></section><label class="pair-navigator">Direkt zur Paaranalyse<select id="pair-screen-select">${pairs.map(x=>`<option value="${attr(x.id)}"${x.id===state.pairId?' selected':''}>${esc(x.pair)}</option>`).join('')}</select></label><section id="pair-screen-summary" class="card pair-screen-summary" tabindex="-1">${p?pairScreenSummary(m,p):''}</section>${p?renderSelectedPair(m,p.id):''}`;
+ return `<div class="review-strip pair-review-strip">${[['Paare',stats.pairs],['Kandidaten',pairList(m).filter(p=>p.status==='Kandidat').length],['Watchlist',stats.watch],['Bereit',stats.ready]].map(([k,v])=>`<div class="review-cell"><div class="label">${k}</div><div class="value">${v}</div></div>`).join('')}</div><section class="card pair-screen"><h2>FX Paar-Screener</h2><p>Alle Paare im Blick. Bias und Status sind deine Bewertungen. Repricing zeigt die relative Erwartungsänderung; es ist keine Trade-Empfehlung.</p><div class="pair-screen-controls"><label>Paar suchen<input type="search" id="pair-screen-search" placeholder="z. B. CHF oder EURUSD" value="${attr(pairScreen.query)}"></label><label>Filter<select id="pair-screen-filter">${['Alle','Ungeprüft','Kandidaten','Watchlist','Long','Short','Neutral','Bereit','Verworfen'].map(x=>`<option${x===pairScreen.filter?' selected':''}>${x}</option>`).join('')}</select></label><label>Sortierung<select id="pair-screen-sort">${[['Paar','Paar A–Z'],['Repricing','Absolutes Repricing (bp)'],['Status','Status: Bereit zuerst']].map(([v,t])=>`<option value="${v}"${v===pairScreen.sort?' selected':''}>${t}</option>`).join('')}</select></label><label>Wochenvergleich<select id="pair-screen-comparison"><option value="yield">2Y-Differential</option><option value="meeting"${pairScreen.comparison==='meeting'?' selected':''}>Nächste Sitzung</option></select></label></div><p class="pair-screen-note">Base minus Quote · Carry vor Broker-Swap${m.carry?.day?' vom '+esc(dateFmt(m.carry.day)):''} · Termine ab ${esc(dateFmt(m.date))}. Bei Sortierung nach Repricing zählt der Betrag. Fehlende Werte stehen dann zuletzt.</p><div id="pair-screen-results">${pairScreenTable(m)}</div></section><label class="pair-navigator">Direkt zur Paaranalyse<select id="pair-screen-select">${pairs.map(x=>`<option value="${attr(x.id)}"${x.id===state.pairId?' selected':''}>${esc(x.pair)}</option>`).join('')}</select></label><section id="pair-screen-summary" class="card pair-screen-summary" tabindex="-1">${p?pairScreenSummary(m,p):''}</section>${p?renderSelectedPair(m,p.id):''}`;
 }
 
 function pairDirectionalFactor(direction,value,longValue,shortValue){
@@ -1673,7 +1693,8 @@ function loadPairDetails(){try{const entries=JSON.parse(localStorage.getItem('fx
 function rememberPairDetail(el){const key=el?.dataset?.pairDetail;if(!key||el.isConnected===false||pairDetailStates.get(key)===!!el.open)return;pairDetailStates.set(key,!!el.open);try{localStorage.setItem('fxdesk-pair-details',JSON.stringify([...pairDetailStates]));}catch{if(!state.pairDetailsSaveWarning){state.pairDetailsSaveWarning=true;toast('Ansichtseinstellungen konnten nicht dauerhaft gespeichert werden.','error');}}}
 function refreshPairRatesView(m,p){
  const host=document.createElement('div');host.innerHTML=pairRatesMatrixHtml(m,p);
- for(const selector of ['.pair-rates-compact','.rates-confirmation']){const current=$(selector),next=host.querySelector(selector);if(current&&next)current.innerHTML=next.innerHTML;}
+ const grid=$('.rates-confirmation'),updated=host.querySelector('.rates-confirmation');
+ if(grid&&updated)grid.innerHTML=updated.innerHTML;
  for(const key of ['quality','rates']){const id=JSON.stringify([m.id,p.id,key]);const current=$$('details[data-pair-detail]').find(el=>el.dataset.pairDetail===id),next=Array.from(host.querySelectorAll('details[data-pair-detail]')).find(el=>el.dataset.pairDetail===id);if(!current||!next)continue;
  if(key==='quality'){current.querySelector('summary').innerHTML=next.querySelector('summary').innerHTML;current.querySelector('.pair-detail-body').innerHTML=next.querySelector('.pair-detail-body').innerHTML;}else{current.querySelector('.rates-matrix').innerHTML=next.querySelector('.rates-matrix').innerHTML;}}
 }
@@ -2066,7 +2087,14 @@ function pairRatesMatrixHtml(m,p){
   const pair=String(p.pair||'').toUpperCase().replace('/',''),base=pair.slice(0,3),quote=pair.slice(3,6);
   if(!C.includes(base)||!C.includes(quote)||base===quote)return '';
   const a=currencyData(m,base),b=currencyData(m,quote),context={base,quote,a,b,events:m.events||[]};
-  const {p3,p12,diff3,diff12,repriceResult,reprice,exp3Result,exp12Result,spreadNow,spreadWeek,spreadTwo,spread,spreadDelta1,spreadDelta2,realIssues,realDiff}=ratesMatrixValues(a,b,p,context);
+  const {cards,details}=ratesView(ratesMatrixValues(a,b,p,context),context);
+  const detailsBody=details+`<div class="divider"></div><div class="form-grid">${pairField(p.id,'repriceOverrideValue','Manueller Override: relatives Repricing (bp)','number','Optional',null,'Nur als Ersatz bei tatsächlich nicht möglicher Auto-Berechnung. Wert in bp; kurz begründen, weshalb du den manuellen Wert verwendest.')} ${pairField(p.id,'repriceOverrideReason','Begründung manueller Override','textarea','Warum verwendest du diesen Wert?',null,'Ohne Begründung wird der Override ignoriert.','span-2')}</div>`;
+  return panel(`<div class="card-pad rates-confirmation">${sectionHeader('Relative Rates & Repricing',base+' minus '+quote+' · Berechnung und manuelle Eingabe unter Weitere Rates-Details.')}${cards}</div>`)+pairDetailHtml(m.id,p.id,'rates','Weitere Rates-Details',detailsBody);
+}
+
+// Both views use the same display, with data from their own analysis or saved entry.
+function ratesView(values,{base,quote,a,b}){
+  const {p3,p12,diff3,diff12,repriceResult,reprice,exp3Result,exp12Result,spreadNow,spreadWeek,spreadTwo,spread,spreadDelta1,spreadDelta2,realIssues,realDiff}=values;
   const repriceText=reprice===null?'Nicht berechnet':signed(reprice,1)+' bp'+(repriceResult.source==='manual'?' · Manuell begründet':'');
   const repriceLabel=directionLabel(reprice,'support');
   const realText=realDiff===null?'Nicht berechnet':signed(realDiff,1)+' bp';
@@ -2078,7 +2106,7 @@ function pairRatesMatrixHtml(m,p){
       v===null?r.issues.join('; '):'Aktueller Leitzins-Spread ('+signed(r.currentSpread,1)+' bp) + '+h+'-Pricing-Differential ('+signed(r.pricingDifferential,1)+' bp)'];
   };
   const rows=[
-    row(['3M-Pricing-Differential',a?.pricing3mNote,b?.pricing3mNote].filter(Boolean).join(' · '),diff3,'tightening','Base Pricing − Quote Pricing; relative erwartete Straffung, keine automatische Trade-Bestätigung',p3.issues),
+    row(['3M-Pricing-Differential',a?.pricing3mNote&&base+' '+a.pricing3mNote,b?.pricing3mNote&&quote+' '+b.pricing3mNote].filter(Boolean).join(' · '),diff3,'tightening','Base Pricing − Quote Pricing; relative erwartete Straffung, keine automatische Trade-Bestätigung',p3.issues),
     row('12M-Pricing-Differential',diff12,'tightening','Base Pricing − Quote Pricing über 12M',p12.issues),
     ['Relatives Repricing ggü. Vorwoche',repriceText,...(reprice===null?['Nicht berechnet','neutral']:repriceLabel),
       repriceResult.source==='manual'?'Manuell begründet: '+repriceResult.reason+'; automatische Berechnung nicht möglich: '+repriceResult.issues.join('; '):reprice===null?repriceResult.issues.join('; '):'Base Wochenänderung − Quote Wochenänderung ('+repriceResult.horizon+'); '+'automatisch berechnet'],
@@ -2088,18 +2116,21 @@ function pairRatesMatrixHtml(m,p){
     row('2Y-Repricing vs. 2W',spreadDelta2,'support','Spread-Veränderung seit vor 2 Wochen',[...spreadNow.issues,...spreadTwo.issues]),
     ['Real-Yield-Differential',realText,...(realDiff===null?['Nicht berechnet','neutral']:directionLabel(realDiff,'level')),realDiff===null?realIssues.join('; '):'EdgeFinder Real Yield Base − Quote']
   ];
-  const confirm=[
-    ['Zinsmomentum','Relatives Repricing',repriceText,...(reprice===null?['Nicht berechnet','neutral']:repriceLabel)],
-    ['Zinsmomentum','2Y Δ 1W',spreadDelta1===null?'Nicht berechnet':signed(spreadDelta1,1)+' bp',...(spreadDelta1===null?['Nicht berechnet','neutral']:directionLabel(spreadDelta1,'support'))],
-    ['Zinsmomentum','2Y Δ 2W',spreadDelta2===null?'Nicht berechnet':signed(spreadDelta2,1)+' bp',...(spreadDelta2===null?['Nicht berechnet','neutral']:directionLabel(spreadDelta2,'support'))],
-    ['Zinsniveau','3M Pricing',diff3===null?'Nicht berechnet':signed(diff3,1)+' bp',...(diff3===null?['Nicht berechnet','neutral']:directionLabel(diff3,'tightening'))],
-    ['Zinsniveau','12M Pricing',diff12===null?'Nicht berechnet':signed(diff12,1)+' bp',...(diff12===null?['Nicht berechnet','neutral']:directionLabel(diff12,'tightening'))],
-    ['Zinsniveau','Real Yield absolut',realText,...(realDiff===null?['Nicht berechnet','neutral']:directionLabel(realDiff,'level'))]
+  const [quarter,year,weekly,policy3,policy12,current,week,twoWeeks,real]=rows;
+  const main=[
+    ['Zinsmomentum','Relatives Repricing',weekly],['Zinsmomentum','2Y Δ 1W',week],['Zinsniveau','2Y-Differential',current],
+    ['Pricing',quarter[0].replace('3M-Pricing-Differential','3M Pricing'),quarter],['Pricing','12M Pricing',year],['Zinsniveau','Real Yield',real]
   ];
-  const fullRows=`<div class="mini-table rates-matrix">${rows.map(([k,v,label,tone,note])=>`<div class="mini-row"><span>${esc(k)}<small>${esc(note)}</small></span><strong>${esc(v)} ${badge(label,tone)}</strong></div>`).join('')}</div>`;
-  const detailsBody=fullRows+`<div class="divider"></div><div class="form-grid">${pairField(p.id,'repriceOverrideValue','Manueller Override: relatives Repricing (bp)','number','Optional',null,'Nur als Ersatz bei tatsächlich nicht möglicher Auto-Berechnung. Wert in bp; kurz begründen, weshalb du den manuellen Wert verwendest.')} ${pairField(p.id,'repriceOverrideReason','Begründung manueller Override','textarea','Warum verwendest du diesen Wert?',null,'Ohne Begründung wird der Override ignoriert.','span-2')}</div>`;
-  return `<section class="card pair-rates-compact"><h2>Relative Rates & Repricing</h2><div class="pair-rates-metrics">${[rows[2],rows[5],rows[8]].map(([k,v])=>`<div><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}</div><p class="form-note">Automatisch aus Währungen & Rates. Fehlende Werte und nicht vergleichbare Horizonte werden in den Rates-Details angezeigt.</p></section>${panel(`<div class="card-pad rates-confirmation">${sectionHeader('Rates-Bestätigungsmatrix','Kein Gesamtscore. Getrennt nach Zinsniveau und Zinsmomentum.')}<div class="matrix-grid">${confirm.map(([grp,k,v,label,tone])=>`<div class="matrix-item"><small>${esc(grp)}</small><strong>${esc(k)}</strong><span>${esc(v)}</span>${badge(label,tone)}</div>`).join('')}</div></div>`)}${pairDetailHtml(m.id,p.id,'rates','Weitere Rates-Details',detailsBody)}`;
+  const direction=label=>label.replace('Base',base).replace('Quote',quote);
+  const cards='<div class="matrix-grid rates-overview">'+main.map(([group,title,[,value,label,tone]])=>
+    `<div class="matrix-item"><small>${group}</small><strong>${esc(title)}</strong><span>${esc(value)}</span>${label===value?'':badge(direction(label),tone)}</div>`).join('')+'</div>';
+  const extra=[twoWeeks,policy3,policy12].map(([title,value,label,tone,note])=>
+    `<div class="mini-row"><span>${esc(title)}<small>${esc(note)}</small></span><strong>${esc(value)} ${label===value?'':badge(direction(label),tone)}</strong></div>`).join('');
+  const notes=main.map(([group,title,[,,,,note]])=>`<li><strong>${esc(title)}</strong> · ${esc(note)}</li>`).join('');
+  return {cards,details:`<div class="rates-matrix"><div class="mini-table">${extra}</div><h4>Berechnung und Hinweise</h4><ul class="text-small">${notes}</ul></div>`};
 }
+window.FXRatesView=ratesView;
+
 
 
 function pairSummaryCard(m,p){const pair=String(p.pair||'').toUpperCase();return `<button class="pair-card" data-pair-tab="${attr(p.id)}"><div class="pair-card-top"><strong>${esc(pair||'Paar offen')}</strong>${badge(p.status||'Kandidat',biasTone(p.status))}</div><div class="pair-card-meta">${esc(p.direction||'Bias offen')} · ${esc(p.confidence||'Confidence offen')}</div>${pairSpreadHtml(m,p)}</button>`}
@@ -2400,7 +2431,7 @@ case'export-trade':break;
 default:break}}
 function installEvents(){document.addEventListener('toggle',e=>{rememberCurrencyDetail(e.target);rememberPairDetail(e.target)},true);document.addEventListener('click',async e=>{if(e.target.closest('[data-analytics-reset]')){Object.keys(analyticsFilters).forEach(k=>analyticsFilters[k]='');render();return;}if(e.target.closest('[data-pair-screen-back]')){window.FXOpenPairScreener?.();$('#pair-screen-search')?.scrollIntoView({block:'center'});$('#pair-screen-search')?.focus({preventScroll:true});return}const nav=e.target.closest('[data-nav]');if(nav){if(nav.dataset.nav==='research'){state.researchPair=null;state.researchMacro=null;}state.filter='all';navigate(nav.dataset.nav);return}const open=e.target.closest('[data-open]');if(open){const r=findRecord(open.dataset.open);if(r)navigate(r.kind==='trade'?'trade':'macro',r.id);return}const tab=e.target.closest('[data-tab]');if(tab){state.tab=tab.dataset.tab;render();return}const cur=e.target.closest('[data-currency]');if(cur){const fromTabs=cur.classList.contains('currency-tab'),fromSidebar=cur.classList.contains('currency-quick-row');state.currency=cur.dataset.currency;render();if(fromTabs)document.querySelector('.currency-nav [data-currency="'+state.currency+'"]')?.focus({preventScroll:true});if(fromSidebar)document.querySelector('.currency-sidebar [data-currency="'+state.currency+'"]')?.focus({preventScroll:true});return}const pt=e.target.closest('[data-pair-tab]');if(pt){state.pairId=pt.dataset.pairTab;render();$('#pair-screen-summary')?.scrollIntoView({block:'start'});$('#pair-screen-summary')?.focus({preventScroll:true});return}const check=e.target.closest('[data-check-na]');if(check){handleCheck(check.dataset.checkNa,'na');return}const help=e.target.closest('[data-check-help]');if(help){handleCheckHelp(help.dataset.checkHelp);return}const edit=e.target.closest('[data-edit-event]');if(edit){renderEventEditor(edit.dataset.editEvent);return}const de=e.target.closest('[data-delete-event]');if(de){const id=de.dataset.deleteEvent,doc=current();confirmAction('Event löschen?','Dieses Event wird aus dem aktuellen Eintrag entfernt.',()=>{doc.events=doc.events.filter(x=>x.id!==id);updateRecord(doc);render()},'Löschen',true);return}const dj=e.target.closest('[data-delete-journal]');if(dj){const id=dj.dataset.deleteJournal,doc=current();confirmAction('Journaleintrag löschen?','Diese Notiz wird endgültig entfernt.',()=>{doc.journal=doc.journal.filter(x=>x.id!==id);updateRecord(doc);render()},'Löschen',true);return}const di=e.target.closest('[data-delete-image]');if(di){const id=di.dataset.deleteImage;confirmAction('Screenshot löschen?','Das Bild wird aus dieser Analyse entfernt.',()=>deleteImage(id),'Bild löschen',true);return}const oi=e.target.closest('[data-open-image]');if(oi){showImage(oi.dataset.openImage);return}const act=e.target.closest('[data-action]');if(act){e.preventDefault();try{await dispatch(act.dataset.action,act)}catch(err){toast(err.message||String(err),'error');console.error(err)}return}if(e.target.id==='modal')closeModal()});
 document.addEventListener('input',e=>{const el=e.target;if(el.id==='pair-screen-search'){pairScreen.query=el.value;refreshPairScreen();return}if(el.matches('[data-bind]'))handleBound(el);else if(el.matches('[data-check-note]'))handleNote(el);else if(el.matches('[data-factor-note]')){const doc=current();if(doc){doc.factorNotes[el.dataset.factorNote]=el.value;invalidateApproval(doc,'factor.'+el.dataset.factorNote);updateRecord(doc)}}else if(el.matches('[data-image-caption],[data-image-phase]')){const a=state.assets.get(el.dataset.imageCaption||el.dataset.imagePhase);if(a){if(el.dataset.imagePhase)a.phase=el.value;else a.caption=el.value;state.saveChain=state.saveChain.catch(()=>{}).then(()=>put('assets',a));$('#save-status').textContent='Speichert Bildnotiz …';state.saveChain.then(()=>$('#save-status').textContent='Alles gespeichert').catch(()=>toast('Bildnotiz konnte nicht gespeichert werden.','error'))}}else if(el.matches('[data-list-search]')){state.query=el.value;applyListFilter()}});
-document.addEventListener('change',e=>{const el=e.target;if(Object.hasOwn(analyticsFilters,el.dataset.analyticsFilter)){analyticsFilters[el.dataset.analyticsFilter]=el.value;render();$('#analytics-'+el.dataset.analyticsFilter)?.focus();return;}if(el.id==='pair-screen-filter'||el.id==='pair-screen-sort'){pairScreen[el.id==='pair-screen-filter'?'filter':'sort']=el.value;refreshPairScreen();return}if(el.id==='pair-screen-select'){state.pairId=el.value;render();$('#pair-screen-summary')?.scrollIntoView({block:'start'});$('#pair-screen-summary')?.focus({preventScroll:true});return}if(el.matches('[data-pair-check]')){handlePairCheck(el)}else if(el.matches('[data-check]')){handleCheck(el.dataset.check,'check')}else if(el.matches('[data-factor]')){const doc=current();if(doc){doc.factors[el.dataset.factor]=el.value;invalidateApproval(doc,'factor.'+el.dataset.factor);updateRecord(doc);const card=el.closest('.factor-card'),p=card?.querySelector('.pill');if(p){p.textContent=el.value;p.className='pill '+(el.value==='Bestätigt'?'good':el.value==='Widerspricht'?'bad':el.value==='Nicht verfügbar'?'warn':'neutral')}const ready=$('#readiness');if(ready)ready.innerHTML=readinessHtml(doc)}}else if(el.matches('[data-list-filter]')){state.filter=el.value;applyListFilter()}});
+document.addEventListener('change',e=>{const el=e.target;if(Object.hasOwn(analyticsFilters,el.dataset.analyticsFilter)){analyticsFilters[el.dataset.analyticsFilter]=el.value;render();$('#analytics-'+el.dataset.analyticsFilter)?.focus();return;}if(['pair-screen-filter','pair-screen-sort','pair-screen-comparison'].includes(el.id)){pairScreen[el.id.slice('pair-screen-'.length)]=el.value;refreshPairScreen();return}if(el.id==='pair-screen-select'){state.pairId=el.value;render();$('#pair-screen-summary')?.scrollIntoView({block:'start'});$('#pair-screen-summary')?.focus({preventScroll:true});return}if(el.matches('[data-pair-check]')){handlePairCheck(el)}else if(el.matches('[data-check]')){handleCheck(el.dataset.check,'check')}else if(el.matches('[data-factor]')){const doc=current();if(doc){doc.factors[el.dataset.factor]=el.value;invalidateApproval(doc,'factor.'+el.dataset.factor);updateRecord(doc);const card=el.closest('.factor-card'),p=card?.querySelector('.pill');if(p){p.textContent=el.value;p.className='pill '+(el.value==='Bestätigt'?'good':el.value==='Widerspricht'?'bad':el.value==='Nicht verfügbar'?'warn':'neutral')}const ready=$('#readiness');if(ready)ready.innerHTML=readinessHtml(doc)}}else if(el.matches('[data-list-filter]')){state.filter=el.value;applyListFilter()}});
 // Match the sticky tabs to the actual topbar height, including text zoom.
 const topbar=$('.topbar');
 const syncTopbarHeight=()=>{if(topbar)document.documentElement.style.setProperty('--fx-topbar-height',topbar.getBoundingClientRect().height+'px')};
