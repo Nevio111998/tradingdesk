@@ -171,6 +171,13 @@ const T=c.window.test,record=T.defaultRecord('trade');record.pair='EURUSD';recor
  console.log('PASS: portfolio preview, status change, live SL edits, original stop, account settings and Home.');
 }
 Object.assign(T.state,{records:[record],id:record.id,route:'trade',db});T.handleBound({dataset:{bind:'status'},value:'Offen'});assert(record.analyticsEntry);const at=record.analyticsEntry.capturedAt;
+T.installEvents();
+const changeFactor=value=>listeners.change({target:{value,dataset:{factor:'rates'},matches:s=>s==='[data-factor]',closest:()=>null}});
+changeFactor('Bestätigt');
+assert.doesNotMatch(element('#trade-factor-summary').innerHTML,/Widerspruch zwischen Faktoren/);
+assert.equal(record.analyticsEntry.factors.rates,'Widerspricht');
+changeFactor('Widerspricht');
+assert.match(element('#trade-factor-summary').innerHTML,/Widerspruch zwischen Faktoren/);
 T.state.tab='journal';T.render();
 assert.match(element('#view').innerHTML,/data-bind="worstR"/);
 assert.doesNotMatch(element('#view').innerHTML,/data-bind="exitReason"/);
