@@ -40,11 +40,12 @@ function runtime() {
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={renderMacroOverview,applyMacro,tradeMarketContext,chooseComparison,comparisonBody,pairScreenTable,pairRatesMatrixHtml,pairScreenRates,spreadHtml,state,D,pairNeedsReview,pairBasis,rememberPairBasis,captureExistingPairReviews,handlePairCheck,relevantPairEvents,selectedPairEvent,pairEventPicker,pairScreenData,tradeEventChanges,tradeCatalystSummary,tradeEventSyncNotice,tradeEventSyncModal,syncTradeEvents,rekeyCopiedEvents,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={analysisComparison,analysisReference,renderMacroOverview,applyMacro,tradeMarketContext,chooseComparison,comparisonBody,pairScreenTable,pairRatesMatrixHtml,pairScreenRates,spreadHtml,state,D,pairNeedsReview,pairBasis,rememberPairBasis,captureExistingPairReviews,handlePairCheck,relevantPairEvents,selectedPairEvent,pairEventPicker,pairScreenData,tradeEventChanges,tradeCatalystSummary,tradeEventSyncNotice,tradeEventSyncModal,syncTradeEvents,rekeyCopiedEvents,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
   const addon=read('app.v'+JSON.parse(read('build-info.json')).version+'.js');
   vm.runInContext(addon.split('  const observer=new MutationObserver')[0]+'window.test.addonHtml=addonHtml;})();',context);
   vm.runInContext(read('analytics.v'+JSON.parse(read('build-info.json')).version+'.js'),context);
+  vm.runInContext(read('edgefinder-integration.js'),context);
   const api = context.window.test;
   api.analytics=context.window.FXAnalytics;
   api.state.db = db;
@@ -105,6 +106,49 @@ select(m);
  idea.direction='Long';
  assert.match(rt.tradeMarketContext(idea),/Kein passender Einstiegsstand/);
  assert.equal(rt.analytics.select(rows,{riskRegime:'Keine Daten'}).closed.length,2);
+}
+{
+ const old=rt.defaultRecord('macro'),latest=rt.defaultRecord('macro');
+ old.date='2026-12-10';latest.date='2026-12-14';
+ const p=latest.pairs.find(x=>x.pair==='EURUSD');
+ old.currencies={EUR:{pricingChange:'8',yield2:'3.07',tone:'Hawkish'},USD:{pricingChange:'0',yield2:'3'}};
+ latest.currencies={EUR:{pricingChange:'-3',yield2:'3',tone:'Dovish <x>'},USD:{pricingChange:'0',yield2:'3'}};
+ old.carry={values:{EURUSD:-5}};latest.carry={values:{EURUSD:0}};
+ const sameDay={...old,id:'same-day',date:latest.date},future={...old,id:'future',date:'2026-12-15'};
+ rt.state.records=[sameDay,future,latest];
+ assert.equal(rt.analysisReference(latest),null);
+ rt.state.records.push(old,{...old,id:'older',date:'2026-12-09'});
+ assert.equal(rt.analysisReference(latest),old);
+ const key='td.edgefinder.snapshots.v1';
+ preferences.set(key,JSON.stringify([
+  {symbol:'EURUSD',captured_at:'2026-12-09T23:30:00Z',total_score:7},
+  {symbol:'EURUSD',captured_at:'2026-12-14T09:00:00Z',total_score:0},
+  {symbol:'EURUSD',captured_at:'2026-12-14T08:00:00Z',total_score:4},
+  {symbol:'EURUSD',captured_at:'2026-12-15T12:00:00Z',total_score:9}
+ ]));
+ const before=JSON.stringify(rt.state.records);
+ const view=rt.analysisComparison(latest,[p]);
+ assert.match(view,/10.12.2026 → 14.12.2026/);
+ assert.match(view,/Relatives Repricing \+8.0 → -3.0 bp/);
+ assert.match(view,/Vorzeichenwechsel/);
+ assert.match(view,/2Y-Differential.*\+7.0 → 0.0 bp/);
+ assert.match(view,/EdgeFinder-Score.*\+7 → 0</);
+ assert.match(view,/Carry.*-5.0 → 0.0 bp/);
+ assert.match(view,/Hawkish → Dovish &lt;x&gt;/);
+ assert.match(rt.analysisComparison(latest,[p],true),/1 von 1 beobachteten Paaren/);
+ assert.equal(JSON.stringify(rt.state.records),before);
+ preferences.delete(key);
+ for(const c of ['EUR','USD'])latest.currencies[c].pricingChangeHorizon='3M';
+ assert.match(rt.analysisComparison(latest,[p]),/Horizont gewechselt/);
+ for(const c of ['EUR','USD'])latest.currencies[c].pricingChangeHorizon='12M';
+ latest.currencies.EUR.pricingChangeMeeting='2027-12-01';
+ delete latest.currencies.USD.yield2;
+ assert.match(rt.analysisComparison(latest,[p]),/Sitzung gewechselt/);
+ assert.match(rt.analysisComparison(latest,[p]),/2Y-Differential · Wert fehlt/);
+ assert.doesNotMatch(rt.analysisComparison(latest,[p]),/Vorzeichenwechsel|EdgeFinder-Score/);
+ const unchanged=clone(old);unchanged.date=latest.date;unchanged.id=latest.id;
+ assert.match(rt.analysisComparison(unchanged,[p]),/Keine Änderung bei vergleichbaren Werten/);
+ select(m);
 }
 // Render rates with missing metadata and retain real calculation blockers.
 for(const code of ['EUR','USD','CHF'])m.currencies[code]={bankRate:'3',pricing3m:'10',pricing12m:'20',pricingChange:'5',pricingChangeHorizon:'12M',yield2:'2',yield2Prev:'1.9',yield2Prev2:'1.8',real:'1'};
