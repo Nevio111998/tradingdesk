@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.28';
+const BUILD_VERSION='5.6.29';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -424,17 +424,29 @@ function weeklyCurveImport(row,horizon){
  const date=pricingMeeting(row,horizon),live=row.implied?.[date];
  if(!Number.isFinite(live))return null;
  const history=state.settings.pricingImports?.[row.code]||{};
- const target=shiftYieldDate(row.day,-7);
- for(const day of Object.keys(history).sort().reverse()){
-  if(day>target || day<shiftYieldDate(target,-3))continue;
-  const old=history[day].path?.[date];
-  if(Number.isFinite(old)){
-   const delta=Number(((live-old)*100).toFixed(1));
-   const current=row.meetings.includes(date)?row.implied[date]:null;
-   return {date,horizon,delta,day,live:current,past:old};
-  }
+ const target=shiftYieldDate(row.day,-7),earliest=shiftYieldDate(target,-3);
+ function compare(day,previousMeeting,past){
+  // Both rates are percentages. Keep source precision until the final bp delta.
+  const delta=Number(((live-past)*100).toFixed(1));
+  return {date,horizon,delta,day,live,past,previousMeeting};
  }
- return null;
+ let fallback=null;
+ for(const day of Object.keys(history).sort().reverse()){
+  if(day>target||day<earliest||!validYieldDate(day))continue;
+  const {path,meetingDates}=history[day]||{};
+  if(!path)continue;
+  if(Number.isFinite(path[date]))return compare(day,date,path[date]);
+  // Prefer an exact match anywhere in the existing window. Never fill an internal gap.
+  if(fallback||(Array.isArray(meetingDates)&&meetingDates.some(d=>validYieldDate(d)&&d>=date)))continue;
+  const last=Object.keys(path).filter(d=>validYieldDate(d)&&d>=day&&Number.isFinite(path[d])).sort().pop();
+  if(last&&last<date)fallback=compare(day,last,path[last]);
+ }
+ return fallback;
+}
+function weeklyFallbackTip(meeting,previousMeeting){
+ if(!validYieldDate(previousMeeting)||!validYieldDate(meeting)||previousMeeting>=meeting)return '';
+ const note='Ersatzwert für die Vorwoche · Der Zinspfad endete früher. Verwendete Sitzung '+dateFmt(previousMeeting)+' statt '+dateFmt(meeting)+'.';
+ return ' <span class="text-small" tabindex="0" title="'+attr(note)+'" aria-label="'+attr(note)+'">ⓘ</span>';
 }
 const pricingWindows=[['next','Nächste Sitzung'],['quarter','3 Monate'],['year','12 Monate']];
 function applyReportedProbability(row){
@@ -537,7 +549,7 @@ function storePricingImport(row,horizon){
   snapshot[key]=point;
  }
  if(row.week && row.week.horizon===horizon && Number.isFinite(row.week.delta)){
-  snapshot.selected={bp:row.week.delta,meeting:row.week.date,horizon,previousDay:row.week.day};
+  snapshot.selected={bp:row.week.delta,meeting:row.week.date,horizon,previousDay:row.week.day,previousMeeting:row.week.previousMeeting};
  }
 }
 function pricingImportsFrom(...sources){
@@ -561,7 +573,7 @@ function pricingImportsFrom(...sources){
     if(!Number.isFinite(p?.bp)||(p.meeting!==null&&!validYieldDate(p.meeting)))continue;
     const days=history[c]??={};
     if(key==='selected' && typeof p.horizon!=='string')continue;
-    (days[day]??={})[key]={bp:p.bp,meeting:p.meeting,...(key==='quarter'&&quarterNote(p.approxDays,p.meeting)?{approxDays:p.approxDays}:{}),...(key==='selected'?{horizon:p.horizon,...(validYieldDate(p.previousDay)?{previousDay:p.previousDay}:{})}:{})};
+    (days[day]??={})[key]={bp:p.bp,meeting:p.meeting,...(key==='quarter'&&quarterNote(p.approxDays,p.meeting)?{approxDays:p.approxDays}:{}),...(key==='selected'?{horizon:p.horizon,...(validYieldDate(p.previousDay)?{previousDay:p.previousDay}:{}),...(validYieldDate(p.previousMeeting)?{previousMeeting:p.previousMeeting}:{})}:{})};
    }
   }
  }
@@ -640,10 +652,10 @@ function pricingImportTable(m,c){
    const suffix=old && key==='selected' && old.horizon!==horizon?' ('+esc(old.horizon)+')':'';
    const delta=point && old?change(point,key,date):'';
    return '<td><span class="pricing-mobile-label">'+title+(date?' · '+dateFmt(date):'')+'</span>'+
-    (old?pricingBpHtml(old.bp)+suffix+(old.approxDays?'<small>'+esc(quarterNote(old.approxDays,old.meeting))+'</small>':''):'–')+(delta?'<small>'+delta+'</small>':'')+'</td>';
+    (old?pricingBpHtml(old.bp)+suffix+weeklyFallbackTip(old.meeting,old.previousMeeting)+(old.approxDays?'<small>'+esc(quarterNote(old.approxDays,old.meeting))+'</small>':''):'–')+(delta?'<small>'+delta+'</small>':'')+'</td>';
   }
   return '<tr><th scope="row">'+esc(label)+'</th><td class="pricing-now"><span class="pricing-mobile-label">Aktuell</span>'+
-   (point?pricingBpHtml(point.bp)+(point.approxDays?'<small>'+esc(quarterNote(point.approxDays,point.meeting))+'</small>':''):'–')+'</td>'+comparison(prior,previous,'Letzter Stand')+comparison(localWeek,week,'Vorwoche')+'</tr>';
+   (point?pricingBpHtml(point.bp)+weeklyFallbackTip(point.meeting,point.previousMeeting)+(point.approxDays?'<small>'+esc(quarterNote(point.approxDays,point.meeting))+'</small>':''):'–')+'</td>'+comparison(prior,previous,'Letzter Stand')+comparison(localWeek,week,'Vorwoche')+'</tr>';
  }).join('');
  function column(label,date){
   return '<th scope="col">'+label+(date?'<small>'+dateFmt(date)+'</small>':'')+'</th>';
@@ -693,7 +705,8 @@ function readRatesFor(doc){
     split.map(v=>v===null?'–':Number(v.toFixed(4))).join(' / ')+' ('+row.step+' bp)';
    const cells=[row.code,dateFmt(row.day),dateFmt(row.meeting),row.rate,row.next,
     horizonValue('quarter','3M'),horizonValue('year','12M'),probability,comparison];
-   return '<tr>'+cells.map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
+   const tip=week?weeklyFallbackTip(week.date,week.previousMeeting):'';
+   return '<tr>'+cells.map((v,i)=>'<td>'+esc(String(v))+(i===cells.length-1?tip:'')+'</td>').join('')+'</tr>';
   }).join('');
   ratesPreview={id:doc.id,rows:valid,carry:currentCarry(data.carry)};
   const carry=ratesPreview.carry;
@@ -712,7 +725,7 @@ function readRatesFor(doc){
 }
 function clearImportedWeek(d){
  d.pricingChange='';
- for(const field of ['AsOf','HistoricalAsOf','RefPeriod','Meeting','CurrentBp','PreviousBp','Source','Method','Instrument'])delete d['pricingChange'+field];
+ for(const field of ['AsOf','HistoricalAsOf','RefPeriod','Meeting','PreviousMeeting','CurrentBp','PreviousBp','Source','Method','Instrument'])delete d['pricingChange'+field];
 }
 async function saveRatesPreview(doc){
  if(!ratesPreview?.rows.length || ratesPreview.id!==doc?.id || doc.kind!=='macro')return;
@@ -727,8 +740,8 @@ async function saveRatesPreview(doc){
    const w=r.week;
    Object.assign(d,{pricingChange:String(w.delta),pricingChangeAsOf:r.day,pricingChangeHistoricalAsOf:w.day,
     pricingChangeUnit:'bp',pricingChangeMethod:'OIS',pricingChangeInstrument:'RateProbability · Implied Rate Path',
-    pricingChangeSource:source,pricingChangeRefPeriod:w.horizon+' · gleicher Sitzungstermin (lokaler JSON-Vergleich)',
-    pricingChangeMeeting:w.date,pricingChangeCurrentBp:(w.live-r.rate)*100,pricingChangePreviousBp:(w.past-r.rate)*100});
+    pricingChangeSource:source,pricingChangeRefPeriod:w.horizon+(w.previousMeeting===w.date?' · gleicher Sitzungstermin':' · letzter verfügbarer Sitzungstermin')+' (lokaler JSON-Vergleich)',
+    pricingChangeMeeting:w.date,pricingChangePreviousMeeting:w.previousMeeting,pricingChangeCurrentBp:(w.live-r.rate)*100,pricingChangePreviousBp:(w.past-r.rate)*100});
   }else if(d.pricingChangeSource===source){
    clearImportedWeek(d);
   }
@@ -905,7 +918,10 @@ function currencyUnitField(c,key,label,expectedUnit){
 function currencyField(c,key,label,type='text',placeholder='',choices=null,hint='',span='',extra=''){
   const doc=state.record||current();
   const d=currencyData(doc,c);
-  return field(`currencies.${c}.${key}`,label,type,placeholder,choices,hint,span,get(d,key),extra);
+  const html=field(`currencies.${c}.${key}`,label,type,placeholder,choices,hint,span,get(d,key),extra);
+  if(key!=='pricingChange')return html;
+  const tip=weeklyFallbackTip(d.pricingChangeMeeting,d.pricingChangePreviousMeeting);
+  return tip?html.replace('</label>',tip+'</label>'):html;
 }
 function spreadHtml(m){
   const a=get(m,'fields.compareBase')||'USD',b=get(m,'fields.compareQuote')||'JPY';
@@ -2060,6 +2076,13 @@ function handleBound(el){const doc=current(),key=el.dataset.bind;if(!key)return;
  for(const trade of tradeRecords())if(!trade.realizedPnlCurrency && (num(trade.realizedPnl)!==null || num(trade.realizedChf)!==null))trade.realizedPnlCurrency=state.settings.accountCurrency;
 }set(state,key,value);markDirty();return}if(!doc)return;
 if(key.startsWith('currencies.'))captureExistingPairReviews(doc);
+if(key.endsWith('.pricingChange')&&key.startsWith('currencies.')){
+ const d=currencyData(doc,key.split('.')[1]);
+ if(d.pricingChangePreviousMeeting&&d.pricingChangePreviousMeeting!==d.pricingChangeMeeting&&String(d.pricingChange)!==value){
+  clearImportedWeek(d);
+  el.closest?.('.field')?.querySelector('label [title]')?.remove();
+ }
+}
 if(key.startsWith('currencies.') && (key.endsWith('.pricingChangeHorizonChoice') || key.endsWith('.pricingChangeCustomHorizon'))){
   const parts=key.split('.'),d=currencyData(doc,parts[1]);
   const previousHorizon=d.pricingChangeHorizon;

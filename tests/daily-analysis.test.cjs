@@ -40,7 +40,7 @@ function runtime() {
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={readRatesFor,saveRatesPreview,localDate,ratesMoveSize,researchPricingHistory,state,D,applyReportedProbability,pricingStand,validRatesRow,individualMeetings,backupContents,meetingDrivers,pairDriverText,driverTable,tradePricingSinceEntryHtml,tradeMeetingScenarios,meetingWindowEnd,probabilityHistory,pairProbabilityHtml,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={weeklyCurveImport,currencyField,readRatesFor,saveRatesPreview,localDate,ratesMoveSize,researchPricingHistory,state,D,applyReportedProbability,pricingStand,validRatesRow,individualMeetings,backupContents,meetingDrivers,pairDriverText,driverTable,tradePricingSinceEntryHtml,tradeMeetingScenarios,meetingWindowEnd,probabilityHistory,pairProbabilityHtml,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
   const api = context.window.test;
   api.state.db = db;
@@ -55,8 +55,33 @@ function runtime() {
 
 (async()=>{
 {
+ const app=runtime(), day='2026-12-14',week='2026-12-07',last='2027-10-27',date='2027-12-08';
+ const row={code:'USD',day,meetings:[date],implied:{[date]:4.451}};
+ function compare(history,live=4.451){
+  app.state.settings.pricingImports={USD:history};
+  return app.weeklyCurveImport({...row,implied:{[date]:live}},'12M');
+ }
+ const shorter={path:{[last]:4.545,'2027-03-01':4.8}};
+ assert.equal(compare({[week]:shorter}).delta,-9.4);
+ assert.equal(compare({[week]:shorter,'2026-12-04':{path:{[date]:4.4}}}).delta,5.1);
+ assert.equal(compare({[week]:{path:{[date]:0,[last]:4}}},0).delta,0);
+ assert.equal(compare({[week]:{path:{[last]:0}}},-0.012).delta,-1.2);
+ // 45.14 - 54.46 = -9.32 bp. Rounding the inputs first would give -9.4.
+ assert.equal(compare({[week]:{path:{[last]:4.5446}}},4.4514).delta,-9.3);
+ assert.equal(compare({[week]:{path:{[last]:4,'2028-01-01':4.7}}}),null);
+ assert.equal(compare({[week]:{path:{[last]:4},meetingDates:[last,date]}}),null);
+ assert.equal(compare({'2026-12-03':shorter,'2026-12-08':shorter}),null);
+ assert.equal(compare({[week]:{path:{[last]:null}}}),null);
+ assert.equal(compare({}),null);
+ assert.equal(compare({[week]:shorter},null),null);
+ const march='2027-03-01';
+ app.state.settings.pricingImports={USD:{[week]:{path:{'2027-02-15':3.5}}}};
+ assert.equal(app.weeklyCurveImport({...row,meetings:[march,date],implied:{[march]:3.6}},'3M').delta,10);
+ console.log('PASS: identical meetings, historical curve end, gaps, USD example, full precision, zero and missing values.');
+}
+{
  // Exercise the real extension worker, preview, confirmation and backup with synthetic data.
- const app=runtime(), m=app.defaultRecord('macro');
+ let app=runtime(), m=app.defaultRecord('macro');
  app.state.records=[m];app.state.id=m.id;
  const today=app.localDate();
  m.currencies.GBP={real:'1.2',realHistoryDay:'2020-11-19',realTenor:'Policy minus Core CPI'};
@@ -101,6 +126,7 @@ function runtime() {
  }
  preview(await load());await app.saveRatesPreview(m);
  const d=m.currencies.GBP;
+ assert.doesNotMatch(app.currencyField('GBP','pricingChange','Vergleich'),/Ersatzwert/);
  assert.equal(d.pricingChange,'9');assert.equal(d.probPreviousDay,'2020-11-27');
  const broken=await load();
  broken.rows[0].year=200;
@@ -132,6 +158,41 @@ function runtime() {
  assert.equal(app.state.settings.realHistory.GBP[today].value,1.2);
  const a={pricingChange:2,pricingChangeSource:'RateProbability',pricingChangeAsOf:'2020-11-30',pricingChangeHistoricalAsOf:'2020-11-23'};
  assert.equal(app.relativeRepricingResult(a,{...a,pricingChangeHistoricalAsOf:'2020-11-20'}).value,null);
+ // Two complete imports with the final meeting rolling beyond the previous path.
+ app=runtime();m=app.defaultRecord('macro');app.state.records=[m];app.state.id=m.id;
+ for(const bank of Object.values(banks)){
+  bank.rundate='2026-12-07';
+  const rate=Object.values(bank.rates)[0];
+  bank.meetings=[
+   {date:'2027-01-06',chg_bps:-10,prob_pct:40,prob_is_cut:true,implied_rate:rate-0.10},
+   {date:'2027-10-27',chg_bps:54.5,implied_rate:rate+0.545}];
+ }
+ assert.match(preview(await load()),/8 von 8/);
+ await app.saveRatesPreview(m);
+ for(const bank of Object.values(banks)){
+  bank.rundate='2026-12-14';
+  bank.meetings.push({date:'2027-12-08',chg_bps:45.1,implied_rate:Object.values(bank.rates)[0]+0.451});
+ }
+ const weeklyPreview=preview(await load());
+ assert.equal((weeklyPreview.match(/title="Ersatzwert für die Vorwoche/g)||[]).length,8);
+ await app.saveRatesPreview(m);
+ const history=app.pricingImportsFrom(clone(app.state.settings.pricingImports));
+ for(const code of codes){
+  const currency=m.currencies[code],point=history[code]['2026-12-14'].selected;
+  assert.equal(currency.pricingChange,'-9.4');
+  assert.equal(currency.pricingChangePreviousMeeting,'2027-10-27');
+  assert.equal(point.previousMeeting,'2027-10-27');
+  assert.equal(point.meeting,'2027-12-08');
+  assert.equal(point.bp,-9.4);
+  assert.deepEqual([currency.pricing3m,currency.pricing12m,currency.probCut],['-10','45.1','40']);
+  assert.match(app.currencyField(code,'pricingChange','Vergleich'),/title="Ersatzwert.*27.10.2027 statt 08.12.2027/);
+  assert.match(app.pricingImportTable({date:'2026-12-14'},code),/title="Ersatzwert/);
+ }
+ delete app.state.settings.pricingImports.USD['2026-12-07'];
+ preview(await load());await app.saveRatesPreview(m);
+ assert.equal(m.currencies.USD.pricingChange,'');
+ assert.equal(m.currencies.USD.pricingChangePreviousMeeting,undefined);
+ assert.doesNotMatch(app.currencyField('USD','pricingChange','Vergleich'),/Ersatzwert/);
  console.log('PASS: eight-bank worker, import preview, duplicate/stale rows, zero, signed cut, weekly dates, carry, replacement, backup and real-yield isolation.');
 }
 {
