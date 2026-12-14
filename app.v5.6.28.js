@@ -1,8 +1,8 @@
-/* Tradingdesk v5.6.27 add-on: live trade fundamentals, daily meeting-probability deltas and collapsible pair screener. */
+/* Tradingdesk v5.6.28 add-on: live trade fundamentals, daily meeting-probability deltas and collapsible pair screener. */
 'use strict';
 (() => {
-  const ADDON_VERSION='5.6.27';
-  const CORE_VERSION='5.6.27';
+  const ADDON_VERSION='5.6.28';
+  const CORE_VERSION='5.6.28';
   const BANKS={USD:'Federal Reserve',EUR:'Europäische Zentralbank',GBP:'Bank of England',JPY:'Bank of Japan',AUD:'Reserve Bank of Australia',NZD:'Reserve Bank of New Zealand',CAD:'Bank of Canada',CHF:'Schweizerische Nationalbank'};
   let dbPromise=null,timer=null,retryTimer=null,lastSig='';
 
@@ -22,10 +22,6 @@
     if(mode==='level')return v>0?[`Höheres Niveau ${base}`,'good']:[`Höheres Niveau ${quote}`,'bad'];
     return v>0?[`Für ${base}`,'good']:[`Für ${quote}`,'bad'];
   }
-  function diff(a,b,mult=1){const x=n(a),y=n(b);return x===null||y===null?null:(x-y)*mult}
-  function methodGroup(x){x=String(x||'').toLowerCase();if(!x)return '';if(x.includes('meeting'))return 'meeting';if(x.includes('ois'))return 'ois';if(x.includes('future'))return 'futures';if(x.includes('broker'))return 'broker';if(x.includes('analyst'))return 'analyst';if(x.includes('edgefinder'))return 'edgefinder';return x.trim()}
-  function sameHorizon(a,b){return String(a?.pricingChangeHorizon??'12M').trim().toLowerCase()===String(b?.pricingChangeHorizon??'12M').trim().toLowerCase()}
-
   function openDb(){
     if(dbPromise)return dbPromise;
     dbPromise=new Promise((resolve,reject)=>{
@@ -50,7 +46,7 @@
   function tradeId(){const m=location.hash.match(/^#\/trade\/([a-zA-Z0-9-]+)/);return m?.[1]||''}
   function macroId(){const m=location.hash.match(/^#\/macro\/([a-zA-Z0-9-]+)/);return m?.[1]||''}
 
-  function probCell(name,current,yesterday){return `<div class="trade-prob-cell"><span>${esc(name)}</span><strong>${esc(pct(current))}</strong><small>Gestern ${esc(pct(yesterday))}</small></div>`}
+  function probCell(name,current,previous,day){return `<div class="trade-prob-cell"><span>${esc(name)}</span><strong>${esc(pct(current))}</strong><small>Vorher${day?' · '+esc(dateFmt(day)):''} ${esc(pct(previous))}</small></div>`}
   function bankCard(code,d){
     const tone=has(d?.tone)?d.tone:'Nicht erfasst';
     const toneTone=/hawk/i.test(tone)?'good':/dov/i.test(tone)?'bad':'neutral';
@@ -62,33 +58,18 @@
         <div><span>Nächste Sitzung</span><strong>${esc(dateFmt(d?.nextMeetingDate))}</strong></div>
         <div><span>Erwartete Änderung</span><strong>${n(d?.pricingNext)===null?'–':`${Number(d.pricingNext)>0?'+':''}${Number(d.pricingNext).toFixed(1).replace(/\.0$/,'')} bp`}</strong></div>
       </div>
-      <div class="trade-prob-grid">${probCell('Hike',d?.probHike,d?.probHikeChange)}${probCell('Hold',d?.probHold,d?.probHoldChange)}${probCell('Cut',d?.probCut,d?.probCutChange)}</div>
+      <div class="trade-prob-grid">${probCell('Hike',d?.probHike,d?.probHikeChange,d?.probPreviousDay)}${probCell('Hold',d?.probHold,d?.probHoldChange,d?.probPreviousDay)}${probCell('Cut',d?.probCut,d?.probCutChange,d?.probPreviousDay)}</div>
     </section>`;
   }
 
   function metrics(source,base,quote,a,b){
-    const currentSpread=diff(a?.yield2,b?.yield2,100);
-    const spread1=diff(a?.yield2Prev,b?.yield2Prev,100);
-    const spread2=diff(a?.yield2Prev2,b?.yield2Prev2,100);
-    const spreadDelta1=currentSpread!==null&&spread1!==null?currentSpread-spread1:null;
-    const spreadDelta2=currentSpread!==null&&spread2!==null?currentSpread-spread2:null;
-    const diff3=diff(a?.pricing3m,b?.pricing3m,1);
-    const diff12=diff(a?.pricing12m,b?.pricing12m,1);
-    const realDiff=diff(a?.real,b?.real,100);
-    const policySpread=diff(a?.bankRate,b?.bankRate,100);
-    const exp3=policySpread!==null&&diff3!==null?policySpread+diff3:null;
-    const exp12=policySpread!==null&&diff12!==null?policySpread+diff12:null;
-    const pair=(source?.pairs||[]).find(p=>String(p?.pair||'').toUpperCase().replace('/','')===base+quote)||null;
-    let repricing=null,repricingNote='',repricingIndicative=false;
-    if(sameHorizon(a,b)&&n(a?.pricingChange)!==null&&n(b?.pricingChange)!==null){
-      repricing=Number(a.pricingChange)-Number(b.pricingChange);
-      const am=methodGroup(a?.pricingChangeMethod||a?.pricingMethod),bm=methodGroup(b?.pricingChangeMethod||b?.pricingMethod);
-      repricingIndicative=!!(am&&bm&&am!==bm);
-      repricingNote=`${base} Wochenänderung − ${quote} Wochenänderung (${String(a?.pricingChangeHorizon||'12M')})`;
-    }else if(n(pair?.repriceOverrideValue)!==null&&has(pair?.repriceOverrideReason)){
-      repricing=Number(pair.repriceOverrideValue);repricingIndicative=true;repricingNote='Manueller Override aus der Paaranalyse: '+pair.repriceOverrideReason;
-    }else repricingNote='Horizont oder Daten für den automatischen Vergleich fehlen bzw. sind nicht vergleichbar.';
-    return {currentSpread,spreadDelta1,spreadDelta2,diff3,diff12,realDiff,policySpread,exp3,exp12,repricing,repricingNote,repricingIndicative};
+    const pair=(source?.pairs||[]).find(p=>String(p?.pair||'').toUpperCase().replace('/','')===base+quote)||{};
+    const values=window.FXRateMatrix(a,b,pair,{base,quote,a,b,events:source.events||[]});
+    const result=values.repriceResult;
+    const repricingNote=result.source==='auto'
+      ?base+' Wochenänderung − '+quote+' Wochenänderung ('+result.horizon+')'
+      :result.source==='manual'?'Manueller Override aus der Paaranalyse: '+result.reason:result.issues.join(' · ');
+    return {...values,currentSpread:values.spread,repricing:result.value,repricingNote};
   }
   function matrixCard(group,title,value,mode,base,quote,suffix='bp',extra=''){
     const [lab,tone]=label(value,mode,base,quote);
@@ -100,8 +81,7 @@
     return `<div class="mini-row"><span>${esc(title)}<small>${esc(note)}</small></span><strong>${value===null?'Nicht berechnet':esc(`${value>0?'+':''}${value.toFixed(1)} bp${extra}`)} ${pill(lab,tone)}</strong></div>`;
   }
   function qualityWarnings(a,b,m){
-    const out=[];
-    if(!sameHorizon(a,b))out.push(`Relatives Repricing: unterschiedliche Horizonte (${a?.pricingChangeHorizon||'offen'} vs. ${b?.pricingChangeHorizon||'offen'}).`);
+    const out=[...m.realIssues,...m.repriceResult.issues];
     for(const [labelName,av,bv] of [['3M Pricing',a?.pricing3m,b?.pricing3m],['12M Pricing',a?.pricing12m,b?.pricing12m],['2Y aktuell',a?.yield2,b?.yield2],['2Y vor 1 Woche',a?.yield2Prev,b?.yield2Prev],['2Y vor 2 Wochen',a?.yield2Prev2,b?.yield2Prev2],['Real Yield',a?.real,b?.real]]){
       const missing=[];if(n(av)===null)missing.push('Base');if(n(bv)===null)missing.push('Quote');if(missing.length)out.push(`${labelName}: Daten für ${missing.join(' und ')} fehlen.`);
     }
@@ -125,7 +105,7 @@
         ${matrixCard('Zinsniveau','12M Pricing',m.diff12,'tightening',base,quote)}
         ${matrixCard('Zinsniveau','Real Yield absolut',m.realDiff,'level',base,quote)}
       </div>
-      ${warnings.length?`<details class="trade-addon-details"><summary>Fehlende Berechnungswerte · ${warnings.length} Hinweise</summary><div class="trade-addon-detail-body"><ul>${warnings.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></details>`:''}
+      ${warnings.length?`<details class="trade-addon-details"><summary>Datenqualität · ${warnings.length} Hinweise</summary><div class="trade-addon-detail-body"><ul>${warnings.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></details>`:''}
       <details class="trade-addon-details"><summary>Weitere Rates-Details</summary><div class="trade-addon-detail-body"><div class="mini-table">
         ${detailRow('3M-Pricing-Differential',m.diff3,'Base Pricing − Quote Pricing über 3M','tightening',base,quote)}
         ${detailRow('12M-Pricing-Differential',m.diff12,'Base Pricing − Quote Pricing über 12M','tightening',base,quote)}
@@ -137,7 +117,7 @@
         ${detailRow('2Y-Repricing vs. 2W',m.spreadDelta2,'Spread-Veränderung seit vor 2 Wochen','support',base,quote)}
         ${detailRow('Real-Yield-Differential',m.realDiff,'EdgeFinder Real Yield Base − Quote','level',base,quote)}
       </div></div></details>
-      <div class="trade-addon-heading trade-cb-title"><div><h3>Zentralbanken & Sitzungswahrscheinlichkeiten</h3><p>Aktueller Ton und Hike/Hold/Cut-Pricing beider Währungen. Aktueller und gestriger Stand jeweils in %.</p></div></div>
+      <div class="trade-addon-heading trade-cb-title"><div><h3>Zentralbanken & Sitzungswahrscheinlichkeiten</h3><p>Aktueller Ton und Hike/Hold/Cut-Pricing beider Währungen. Aktueller und vorheriger Stand jeweils in %.</p></div></div>
       <div class="trade-cb-grid">${bankCard(base,a)}${bankCard(quote,b)}</div>
     </div>`;
   }
@@ -145,8 +125,8 @@
   function sourceSignature(t,source,isLive){
     const pair=String(t?.pair||'').toUpperCase().replace('/',''),base=pair.slice(0,3),quote=pair.slice(3,6),a=source?.currencies?.[base]||{},b=source?.currencies?.[quote]||{};
     return JSON.stringify([ADDON_VERSION,t?.ratesEntry?.at,t?.id,t?.macroId,isLive,source?.id,source?.date,source?.updatedAt,pair,
-      a.bankRate,a.bankDate,a.nextMeetingDate,a.tone,a.pricingNext,a.probHike,a.probHold,a.probCut,a.probHikeChange,a.probHoldChange,a.probCutChange,a.pricing3m,a.pricing12m,a.pricingChange,a.pricingChangeHorizon,a.pricingChangeMethod,a.pricingMethod,a.yield2,a.yield2Prev,a.yield2Prev2,a.real,
-      b.bankRate,b.bankDate,b.nextMeetingDate,b.tone,b.pricingNext,b.probHike,b.probHold,b.probCut,b.probHikeChange,b.probHoldChange,b.probCutChange,b.pricing3m,b.pricing12m,b.pricingChange,b.pricingChangeHorizon,b.pricingChangeMethod,b.pricingMethod,b.yield2,b.yield2Prev,b.yield2Prev2,b.real]);
+      a.bankRate,a.bankDate,a.nextMeetingDate,a.tone,a.pricingNext,a.probHike,a.probHold,a.probCut,a.probHikeChange,a.probHoldChange,a.probCutChange,a.pricing3m,a.pricing12m,a.pricingChange,a.pricingChangeHorizon,a.pricingChangeMethod,a.pricingMethod,a.yield2,a.yield2Prev,a.yield2Prev2,a.real,a.realTenor,a.probPreviousDay,
+      b.bankRate,b.bankDate,b.nextMeetingDate,b.tone,b.pricingNext,b.probHike,b.probHold,b.probCut,b.probHikeChange,b.probHoldChange,b.probCutChange,b.pricing3m,b.pricing12m,b.pricingChange,b.pricingChangeHorizon,b.pricingChangeMethod,b.pricingMethod,b.yield2,b.yield2Prev,b.yield2Prev2,b.real,b.realTenor,b.probPreviousDay]);
   }
 
   async function renderAddon(){
@@ -164,17 +144,17 @@
       const old=document.getElementById('trade-fundamentals-v5611');if(old)old.remove();
       if(existing)existing.replaceWith(node);else target.appendChild(node);
       lastSig=sig;
-    }catch(err){console.warn('v5.6.27 fundamentals add-on:',err)}
+    }catch(err){console.warn('v5.6.28 fundamentals add-on:',err)}
   }
 
   function patchProbabilityLabels(){
     for(const p of document.querySelectorAll('.currency-section-note')){
-      if(p.textContent.includes('Veränderung gegenüber Vorwoche in Prozentpunkten'))p.textContent='Aktueller und gestriger Stand jeweils in %.';
+      if(p.textContent.includes('Veränderung gegenüber Vorwoche in Prozentpunkten'))p.textContent='Aktueller und vorheriger Stand jeweils in %.';
     }
     const replacements={
-      'Hike Δ Vorwoche (pp)':'Hike gestern (%)',
-      'Hold Δ Vorwoche (pp)':'Hold gestern (%)',
-      'Cut Δ Vorwoche (pp)':'Cut gestern (%)'
+      'Hike Δ Vorwoche (pp)':'Hike vorher (%)',
+      'Hold Δ Vorwoche (pp)':'Hold vorher (%)',
+      'Cut Δ Vorwoche (pp)':'Cut vorher (%)'
     };
     for(const label of document.querySelectorAll('.field label')){
       const key=label.textContent.trim();if(replacements[key])label.textContent=replacements[key];
