@@ -5,15 +5,99 @@ function runtime(){
  const preferences=new Map(),storage={records:new Map(),assets:new Map(),meta:new Map()},elements=new Map();let failKey='',failDB=false,downloaded;
  const el=s=>{if(!elements.has(s))elements.set(s,{innerHTML:'',textContent:'',classList:{toggle(){},remove(){}},querySelector(){return null},getBoundingClientRect(){return {height:0}}});return elements.get(s)};
  const document={readyState:'loading',querySelector:el,querySelectorAll:()=>[],addEventListener(){},documentElement:{style:{setProperty(){}}}};
- const ctx=vm.createContext({window:{addEventListener(){},scrollTo(){}},document,localStorage:{getItem:k=>preferences.get(k)??null,setItem:(k,v)=>{if(k===failKey){failKey='';throw new Error('QuotaExceededError')}preferences.set(k,String(v))},removeItem:k=>preferences.delete(k)},setTimeout:()=>0,clearTimeout(){},console,Intl,URL,Blob});
- for(const f of ['data.base.v'+version+'.js','research-backup.js'])vm.runInContext(read(f),ctx);
- vm.runInContext(read('app.base.v'+version+'.js').replace(/init\(\);\n\}\)\(\);\n$/,'window.T={state,defaultRecord,exportBackup,validateBackup,performImport};download=(b,n)=>window.savedDownload(b,n);\n})();\n'),ctx);
+ const ctx=vm.createContext({window:{addEventListener(){},scrollTo(){}},document,localStorage:{getItem:k=>preferences.get(k)??null,setItem:(k,v)=>{if(k===failKey){failKey='';throw new Error('QuotaExceededError')}preferences.set(k,String(v))},removeItem:k=>preferences.delete(k)},setTimeout:()=>0,clearTimeout(){},console,Intl,URL,Blob,atob,FileReader:class {
+   async readAsDataURL(blob){
+    this.result='data:'+blob.type+';base64,'+Buffer.from(await blob.arrayBuffer()).toString('base64');
+    this.onload();
+   }
+ }});
+ for(const f of ['data.base.v'+version+'.js','research-backup.js','analytics.v'+version+'.js'])vm.runInContext(read(f),ctx);
+ vm.runInContext(read('app.base.v'+version+'.js').replace(/init\(\);\n\}\)\(\);\n$/,'window.T={state,defaultRecord,storePricingImport,weeklyCurveImport,applyMacro,captureRatesEntry,readBackup,exportBackup,validateBackup,performImport};download=(b,n)=>window.savedDownload(b,n);\n})();\n'),ctx);
  vm.runInContext(read('chatgpt-macro.js').replace(/\}\)\(\);\s*$/,'window.M={reports,reviews,inputs,pending,trainingExamples,snapshots,reportMarkup};})();'),ctx);
  ctx.window.savedDownload=(b,n)=>downloaded={blob:b,name:n};
- ctx.window.T.state.db={transaction(){const staged=Object.fromEntries(Object.entries(storage).map(([k,v])=>[k,new Map(v)]));let aborted=false;const tx={error:new Error('IDB failed'),abort(){aborted=true},objectStore:n=>({put:v=>staged[n].set(v.id||v.key,clone(v)),clear:()=>staged[n].clear()})};queueMicrotask(()=>{if(failDB||aborted)tx.onabort?.();else{Object.assign(storage,staged);tx.oncomplete?.()}});return tx}};
- return {T:ctx.window.T,M:ctx.window.M,B:ctx.window.FXResearchBackup,preferences,storage,el,download:()=>downloaded,failStorage:k=>failKey=k,failDatabase:()=>failDB=true};
+ ctx.window.T.state.db={transaction(){const staged=Object.fromEntries(Object.entries(storage).map(([k,v])=>[k,new Map(v)]));let aborted=false;const tx={error:new Error('IDB failed'),abort(){aborted=true},objectStore:n=>({put:v=>staged[n].set(v.id||v.key,structuredClone(v)),clear:()=>staged[n].clear()})};queueMicrotask(()=>{if(failDB||aborted)tx.onabort?.();else{Object.assign(storage,staged);tx.oncomplete?.()}});return tx}};
+ return {analytics:ctx.window.FXAnalytics,T:ctx.window.T,M:ctx.window.M,B:ctx.window.FXResearchBackup,preferences,storage,el,download:()=>downloaded,failStorage:k=>failKey=k,failDatabase:()=>failDB=true};
+}
+async function fullRestore(){
+ const a=runtime(),app=a.T,day='2026-12-14',prior='2026-12-07';
+ const codes='USD EUR GBP JPY AUD NZD CAD CHF'.split(' ');
+ const m=app.defaultRecord('macro'),t=app.defaultRecord('trade');
+ Object.assign(m,{date:day,factorNotes:{},factors:{},journal:[]});
+ m.carry={day,values:{}};
+ const rows=[];
+ for(const [i,code] of codes.entries()){
+  for(const [j,other] of codes.entries())if(code!==other)m.carry.values[code+other]=i-j;
+  const first=code==='CHF'?'2027-03-18':'2027-01-27',last='2027-11-17';
+  const past=code==='USD'?'2027-09-15':last;
+  app.storePricingImport({code,day:prior,meetings:[past],implied:{[past]:4.67004}},'12M');
+  const row={code,day,meeting:first,meetings:[first,last],rate:4.125,next:20.3,quarter:20.3,
+   quarterApproxDays:code==='CHF'?4:0,year:45.1,implied:{[first]:4.328,[last]:4.57555}};
+  row.week=app.weeklyCurveImport(row,'12M');
+  assert.equal(row.week.previousMeeting,past);
+  assert.equal(row.week.delta,-9.4);
+  assert.equal(row.week.rawDelta,-9.449);
+  app.storePricingImport(row,'12M');
+  rows.push(row);
+  m.currencies[code]={bankRateAsOf:day,pricingChange:String(row.week.delta)};
+ }
+ Object.assign(app.state.settings,{yieldHistory:{USD:{[day]:0}},realHistory:{CAD:{[day]:{value:-0.2,realTenor:'2Y'}}},
+  meetingHistory:{USD:{'2027-01-27':{[day]:{bp:20.3,source:'test',method:'test'}}}}});
+ m.events=[{id:'cpi',currency:'CAD',date:day,time:'14:30',title:'CPI m/m',impact:'High'}];
+ app.state.records=[m,t];
+ t.pair='USDCAD';
+ t.fields.thesis='Einstieg';
+ app.applyMacro(t,m);
+ t.catalystEventId=t.events[0].id;
+ app.captureRatesEntry(t);
+ a.analytics.capture(t,'Idee','Offen',day+'T12:00:00Z');
+ t.status='Offen';
+ t.fields.thesis='Später';
+ t.bestR=1.5;t.worstR=-0.4;t.journal=[{note:'Test'}];
+ t.images=['chart'];
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
+ app.state.assets.set('chart',{id:'chart',ownerId:t.id,type:'image/png',size:png.length,
+  name:'test.png',phase:'Entry',caption:'Chart',createdAt:t.createdAt,blob:new Blob([png],{type:'image/png'})});
+ await app.exportBackup();
+ const backup=JSON.parse(await a.download().blob.text());
+ const b=runtime(),dest=b.T;
+ await dest.performImport(dest.validateBackup(backup),'replace');
+ assert.match(b.el('#toast').textContent,/importiert/);
+ assert.equal(dest.state.records[1].ratesEntry.management.thesis,'Einstieg');
+ assert.ok(b.analytics.entry(dest.state.records[1]));
+ assert.equal(Object.keys(dest.state.records[0].carry.values).length,56);
+ assert.equal(dest.state.settings.pricingImports.CHF[day].quarter.approxDays,4);
+ for(const row of rows)assert.deepEqual(clone(dest.weeklyCurveImport(row,'12M')),clone(row.week));
+ assert.deepEqual(clone(b.storage.meta.get('settings').value.pricingImports),backup.settings.pricingImports);
+ assert.deepEqual(Buffer.from(await b.storage.assets.get('chart').blob.arrayBuffer()),png);
+ await dest.exportBackup();
+ const again=JSON.parse(await b.download().blob.text());
+ for(const key of ['assets','records','settings'])assert.deepEqual(again[key],backup[key]);
+ await dest.performImport(backup,'merge');
+ const [original,trade,copy,duplicate]=dest.state.records;
+ assert.notEqual(original.id,copy.id);
+ assert.equal(trade.ratesEntry.source.id,original.id);
+ for(const id of [duplicate.macroId,duplicate.macroSnapshot.id,duplicate.events[0].sourceMacro,duplicate.ratesEntry.source.id])assert.equal(id,copy.id);
+ assert.equal(duplicate.catalystEventId,duplicate.events[0].id);
+ assert.notEqual(duplicate.images[0],'chart');
+ assert.equal(dest.state.assets.get(duplicate.images[0]).ownerId,duplicate.id);
+ const incomplete=dest.validateBackup({...backup,assets:[]});
+ await dest.readBackup(a.download().blob);
+ assert.match(b.el('#modal').innerHTML,/value="replace"/);
+ await dest.readBackup(new Blob([JSON.stringify(incomplete)]));
+ assert.match(b.el('#modal').innerHTML,/Screenshot fehlt/);
+ assert.doesNotMatch(b.el('#modal').innerHTML,/value="replace"/);
+ await dest.performImport(incomplete,'replace');
+ assert.match(b.el('#toast').textContent,/Screenshot fehlt/);
+ assert.equal(b.storage.records.size,4);
+ assert.equal(b.storage.assets.size,2);
+ await dest.performImport(incomplete,'merge');
+ assert.equal(b.storage.records.size,6);
+ assert.equal(b.storage.assets.size,2);
+ assert.equal(dest.state.records.at(-1).images.length,0);
+ console.log('PASS: 8 curves, 56 carry directions, histories, entry snapshots, event links and screenshot bytes across restore and merge.');
 }
 (async()=>{
+ await fullRestore();
  const a=runtime(),bundle=a.B.capture(),stamp='2026-10-18T12:00:00Z';
  const report={schema_version:'td-macro-report-v1',pair:'EURUSD',as_of:stamp,decision:'LONG',confidence:'medium',summary:'Saved analysis',drivers:[],risks:['Risk'],invalidation:['Invalidation'],research_facts:'Original research'};
  const review={schema_version:'td-macro-review-v1',pair:'EURUSD',report_as_of:stamp,reviewed_at:stamp,verdict:'PASS',evidence_quality:'medium',recommended_decision:'LONG',recommended_confidence:'medium',summary:'Independent check',findings:[],missing_events:[],corrections:[]};
