@@ -31,6 +31,29 @@ const old=trade(1,2);A.capture(old,'Geschlossen','Offen','2026-09-10T10:00:00Z')
 const legacy={...trade(1,''),closedAt:''};A.capture(legacy,'Offen','Geschlossen','2026-09-10T10:00:00Z');assert(!legacy.analyticsEntry);
 const noFactors={...trade(1,''),closedAt:'',factors:{}};A.capture(noFactors,'Idee','Offen','2026-09-10T10:00:00Z');assert.equal(A.group(noFactors),'Keine Daten (Bewertung unvollständig)');
 const html=A.render([...rows,{...trade(10,''),status:'Verworfen',notes:'<img src=x onerror=alert(1)>',fields:{rejectionReason:'<script>bad</script>'}}],{});assert(!html.includes('<img src=x'));assert(html.includes('&lt;script&gt;'));assert(html.includes('3 ohne Ergebnis'));assert.equal(JSON.stringify(rows),original,'Analytics never changes saved records');
+{
+ const sample=[
+  {...trade(1,1),bestR:2,worstR:-0.5},
+  {...trade(2,-1),bestR:0,worstR:-1},
+  {...trade(3,0),bestR:1,worstR:0},
+  {...trade(4,''),bestR:'',worstR:''},
+  {...trade(5,2),bestR:1,worstR:0.3},
+  {...trade(6,0,'Offen'),bestR:100,worstR:-50},
+ ];
+ assert.equal(A.excursions(sample[4]).issues.length,2);
+ assert.equal(A.excursions(sample[3]).mae,null);
+ assert.equal(A.excursions(sample[2]).mae,0);
+ assert.equal(A.excursions({...sample[1],worstR:-0.9}).mae,null);
+ assert.equal(A.excursions({...sample[0],bestR:-1}).mae,-0.5);
+ assert.equal(A.excursions({...sample[1],worstR:-1.2}).mae,-1.2);
+ const view=A.render(sample).split('Geschlossene Trades nach realisiertem Ergebnis')[1].split('</table>')[0];
+ assert.match(view,/Alle<\/th><td>5<\/td><td>\+1.00 R/);
+ assert.match(view,/-0.50 R/);
+ assert.equal((view.match(/3 von 5/g)||[]).length,2);
+ assert.match(view,/Break-even/);
+ assert.match(A.render(sample,{pair:'EURUSD'}),/Trades mit widersprüchlichen Angaben · 1/);
+ assert.doesNotMatch(A.render(sample,{pair:'USDCHF'}),/3 von 5/);
+}
 const review=A.render([
  {...trade(1,0),bestR:1.4},{...trade(2,-1),bestR:1},{...trade(3,1),bestR:2},
  {...trade(4,''),bestR:1},{...trade(5,0.5),bestR:0.8},trade(6,-1),
@@ -115,10 +138,17 @@ const T=c.window.test,record=T.defaultRecord('trade');record.pair='EURUSD';recor
  console.log('PASS: portfolio preview, status change, live SL edits, original stop, account settings and Home.');
 }
 Object.assign(T.state,{records:[record],id:record.id,route:'trade',db});T.handleBound({dataset:{bind:'status'},value:'Offen'});assert(record.analyticsEntry);const at=record.analyticsEntry.capturedAt;
+T.state.tab='journal';T.render();
+assert.match(element('#view').innerHTML,/data-bind="worstR"/);
+assert.doesNotMatch(element('#view').innerHTML,/data-bind="exitReason"/);
 record.factors.rates='Bestätigt';T.handleBound({dataset:{bind:'status'},value:'Geschlossen'});record.realizedR='-1';assert.equal(record.analyticsEntry.capturedAt,at);assert.equal(record.analyticsEntry.factors.rates,'Widerspricht');
 T.state.tab='journal';T.render();
 assert.match(element('#view').innerHTML,/Bestes zwischenzeitliches Ergebnis/);
 T.handleBound({dataset:{bind:'bestR'},type:'number',value:'1.4'});
+T.handleBound({dataset:{bind:'worstR'},type:'number',value:'-0.5'});
+assert.match(element('#excursion-notice').innerHTML,/MAE muss/);
+T.handleBound({dataset:{bind:'worstR'},type:'number',value:'-1.1'});
+assert.equal(element('#excursion-notice').innerHTML,'');
 T.handleBound({dataset:{bind:'exitReason'},value:'Break-even'});
 const portfolio=A.openExposure([{pair:'EURUSD',direction:'Long'},{pair:'GBPUSD',direction:'Long'},{pair:'USDJPY',direction:'Short'}].map(t=>({...t,status:'Offen'})),'CHF');
 assert(portfolio.includes('USD</th><td>0</td><td>3</td>'));
@@ -133,5 +163,5 @@ clickAction('equity-journal');
 assert.equal(T.state.tab,'journal');assert.equal(T.state.id,record.id);
 T.state.route='analytics';T.state.id=null;T.render();assert(element('#view').innerHTML.includes('EdgeFinder bestätigt, Rates widersprechen'));
 T.installEvents();listeners.change({target:{dataset:{analyticsFilter:'pair'},value:'USDCHF'}});assert.equal(T.analyticsFilters.pair,'USDCHF');for(const key of ['confidence','longCurrency','shortCurrency','edgefinder','rates','narrative','risk']){listeners.change({target:{dataset:{analyticsFilter:key},value:key==='confidence'?'High':'Keine Daten'}});assert(T.analyticsFilters[key]);}listeners.click({target:{closest:selector=>selector==='[data-analytics-reset]'?{}:null}});assert(Object.values(T.analyticsFilters).every(v=>v===''));assert(element('#view').innerHTML.includes('EdgeFinder bestätigt, Rates widersprechen'));
-record.fields.reviewSlCurrentStop='1.2';T.state.route='trade';T.state.id=record.id;T.duplicateRecord();const copy=T.state.records.find(r=>r.id!==record.id);assert.equal(copy.fields.reviewSlCurrentStop,undefined);assert.equal(record.fields.reviewSlCurrentStop,'1.2');assert.equal(copy.bestR,undefined);assert.equal(copy.exitReason,undefined);assert(!copy.analyticsEntry);assert(!copy.analyticsRejectedAt);assert.equal(record.analyticsEntry.capturedAt,at);
-(async()=>{await T.saveNow();assert.equal(dbData.get(record.id).analyticsEntry.capturedAt,at);assert(!dbData.get(copy.id).analyticsEntry);const backup={format:'fx-edgefinder-companion-backup',version:1,records:[JSON.parse(JSON.stringify(record))],assets:[]};T.validateBackup(backup);await T.performImport(backup,'merge');const imported=T.state.records.find(r=>r.id!==record.id&&r.analyticsEntry);assert(imported);assert.equal(imported.bestR,'1.4');assert.equal(imported.exitReason,'Break-even');assert.equal(JSON.stringify(imported.analyticsEntry),JSON.stringify(record.analyticsEntry));console.log('PASS: analytics metrics, missing/zero values, dates, exclusions, snapshots, legacy/reopen/duplicate behavior, filters, persistence and escaping.');})().catch(e=>{console.error(e);process.exitCode=1});
+record.fields.reviewSlCurrentStop='1.2';T.state.route='trade';T.state.id=record.id;T.duplicateRecord();const copy=T.state.records.find(r=>r.id!==record.id);assert.equal(copy.fields.reviewSlCurrentStop,undefined);assert.equal(record.fields.reviewSlCurrentStop,'1.2');assert.equal(copy.bestR,undefined);assert.equal(copy.worstR,undefined);assert.equal(copy.exitReason,undefined);assert(!copy.analyticsEntry);assert(!copy.analyticsRejectedAt);assert.equal(record.analyticsEntry.capturedAt,at);
+(async()=>{await T.saveNow();assert.equal(dbData.get(record.id).analyticsEntry.capturedAt,at);assert(!dbData.get(copy.id).analyticsEntry);const backup={format:'fx-edgefinder-companion-backup',version:1,records:[JSON.parse(JSON.stringify(record))],assets:[]};T.validateBackup(backup);await T.performImport(backup,'merge');const imported=T.state.records.find(r=>r.id!==record.id&&r.analyticsEntry);assert(imported);assert.equal(imported.bestR,'1.4');assert.equal(imported.worstR,'-1.1');assert.equal(imported.exitReason,'Break-even');assert.equal(JSON.stringify(imported.analyticsEntry),JSON.stringify(record.analyticsEntry));console.log('PASS: analytics metrics, missing/zero values, dates, exclusions, snapshots, legacy/reopen/duplicate behavior, filters, persistence and escaping.');})().catch(e=>{console.error(e);process.exitCode=1});
