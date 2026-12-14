@@ -41,6 +41,46 @@ assert(review.includes('1 Gewinn · 1 Break-even · 1 Verlust'));
 assert(review.includes('1.47 R</strong>'));
 assert(review.includes('Bei 2 Trades fehlt'));
 assert(A.render([]).includes('Die Auswertung beginnt'));
+{
+ const position=(id,pair,direction,sl)=>({...trade(id,'','Offen'),pair,direction,riskCurrency:'CHF',
+  fields:{entry:'100',stop:direction==='Long'?'98':'102',riskPercent:'1',account:'10000',reviewSlCurrentStop:sl}});
+ const left=position(1,'GBPJPY','Long','99'),right=position(2,'EURGBP','Short','100');
+ const opposite=position(3,'GBPCAD','Short','103'),idea={...position(4,'GBPNZD','Long','103'),status:'Watchlist'};
+ const positions=[left,right,opposite,idea,trade(5,'1'),trade(6,'','Verworfen')];
+ const before=JSON.stringify(positions);
+ const book=A.riskBook(positions,'CHF');
+ assert.equal(book.initial.pct,3);assert.equal(book.remaining.pct,2);
+ assert.equal(book.initial.amounts.get('CHF'),300);assert.equal(book.remaining.amounts.get('CHF'),200);
+ assert.equal(book.wider,1);assert.equal(book.assumed,0);
+ const gbp=book.sides.filter(s=>s.code==='GBP');
+ assert.equal(gbp[0].initial.pct,2);assert.equal(gbp[0].remaining.pct,0.5);
+ assert.equal(gbp[1].initial.pct,1);assert.equal(gbp[1].remaining.pct,1.5);
+ assert.equal(A.riskBook(positions,'CHF',left).initial.pct,3);
+ assert.equal(A.riskBook(positions,'CHF',idea).remaining.pct,3);
+ assert.match(A.tradeRisk(positions,idea,'CHF'),/GBP Long · 2 → 3 Positionen/);
+ assert.match(A.tradeRisk(positions,idea,'CHF'),/Rest 0.50 % → 1.50 %/);
+ assert.match(A.homeRisk(positions,'CHF'),/GBP Long × 2/);
+ assert.match(A.openExposure(positions,'CHF'),/200.00 CHF → 50.00 CHF/);
+ assert.equal(JSON.stringify(positions),before);
+ for(const [side,active,expected] of [['Long','101',0],['Short','99',0],['Short','101',0.5],['Long','97',1.5],['Long','',1],['Short','0',null],['Short','abc',null]]){
+  const p=A.positionRisk(position(7,'USDCHF',side,active),'CHF');
+  assert.equal(p.remaining,expected);assert.equal(p.assumed,active==='');
+ }
+ const missing=position(8,'bad','Long','');
+ missing.fields.stop='105';
+ const invalid=A.riskBook([left,missing],'CHF');
+ assert.equal(invalid.remaining.pct,null);assert.equal(invalid.missing,1);assert.equal(invalid.initial.pct,2);
+ missing.fields.riskPercent='';
+ assert.equal(A.riskBook([left,missing],'CHF').initial.pct,null);
+ const mixed={...right,riskCurrency:'EUR'};
+ const totals=A.riskBook([left,mixed],'CHF').initial;
+ assert.equal(totals.amounts.get('EUR'),100);assert.equal(totals.amounts.get('CHF'),100);
+ mixed.fields={...mixed.fields,account:''};
+ assert.match(A.homeRisk([left,mixed],'CHF'),/Betrag offen · 1\/2/);
+ assert.equal(A.homeRisk([idea],'CHF'),'');
+ assert.equal(A.tradeRisk(positions,trade(5,'1'),'CHF'),'');
+ console.log('PASS: stop risk, BE, wider stops, missing data, currency separation, two legs, planned and open trades.');
+}
 // Exercise the actual core lifecycle, not just the standalone functions.
 const nodes=new Map(),element=key=>{if(!nodes.has(key))nodes.set(key,{innerHTML:'',textContent:'',addEventListener(){},classList:{toggle(){},remove(){}},getBoundingClientRect(){return {height:70}},focus(){},querySelector(){return null}});return nodes.get(key)};
 const listeners={};const dbData=new Map();const db={transaction(){const tx={objectStore(){return {put(v){dbData.set(v.id||v.key,JSON.parse(JSON.stringify(v)))}}}};queueMicrotask(()=>tx.oncomplete?.());return tx}};
@@ -48,13 +88,39 @@ const c=vm.createContext({window:{scrollTo(){},addEventListener(){}},document:{q
 vm.runInContext(read('data.base.v'+version+'.js'),c);vm.runInContext(read('analytics.v'+version+'.js'),c);
 vm.runInContext(read('app.base.v'+version+'.js').replace(/init\(\);\n\}\)\(\);\n$/,'window.test={state,defaultRecord,handleBound,duplicateRecord,render,saveNow,installEvents,analyticsFilters,performImport,validateBackup};\n})();\n'),c);
 const T=c.window.test,record=T.defaultRecord('trade');record.pair='EURUSD';record.factors={edgefinder:'Bestätigt',rates:'Widerspricht'};
+{
+ const existing=T.defaultRecord('trade'),candidate=T.defaultRecord('trade');
+ existing.pair='GBPCAD';existing.status='Offen';existing.fields={riskPercent:'1',account:'10000',entry:'2',stop:'1.9'};
+ candidate.pair='GBPJPY';candidate.fields={riskPercent:'1',entry:'195',stop:'194'};
+ Object.assign(T.state,{route:'trade',tab:'execution',id:candidate.id,records:[existing,candidate]});
+ T.render();
+ assert.match(element('#view').innerHTML,/GBP Long · 1 → 2 Positionen/);
+ T.handleBound({dataset:{bind:'fields.account'},value:'10000'});
+ assert.equal(candidate.riskCurrency,'CHF');
+ assert.match(element('#portfolio-preview').innerHTML,/100.00 CHF → 200.00 CHF/);
+ T.handleBound({dataset:{bind:'status'},value:'Offen'});
+ T.handleBound({dataset:{bind:'fields.reviewSlCurrentStop'},type:'number',value:'194.5'});
+ assert.match(element('#portfolio-preview').innerHTML,/Rest 0.50 %/);
+ T.handleBound({dataset:{bind:'fields.reviewSlCurrentStop'},type:'number',value:'195'});
+ assert.match(element('#portfolio-preview').innerHTML,/Rest 0.00 %/);
+ assert.equal(candidate.fields.stop,'194');
+ T.handleBound({dataset:{bind:'settings.accountCurrency'},value:'USD'});
+ assert.equal(existing.riskCurrency,'CHF');
+ T.state.route='open';T.state.id=null;T.render();
+ assert.match(element('#view').innerHTML,/GBP Long × 2 \(Rest 1.00 %\)/);
+ assert.match(element('#view').innerHTML,/200.00 CHF → 100.00 CHF/);
+ T.state.route='home';T.render();
+ assert.match(element('#view').innerHTML,/Währungsrisiko ansehen/);
+ T.state.records=[];T.state.settings.accountCurrency='CHF';
+ console.log('PASS: portfolio preview, status change, live SL edits, original stop, account settings and Home.');
+}
 Object.assign(T.state,{records:[record],id:record.id,route:'trade',db});T.handleBound({dataset:{bind:'status'},value:'Offen'});assert(record.analyticsEntry);const at=record.analyticsEntry.capturedAt;
 record.factors.rates='Bestätigt';T.handleBound({dataset:{bind:'status'},value:'Geschlossen'});record.realizedR='-1';assert.equal(record.analyticsEntry.capturedAt,at);assert.equal(record.analyticsEntry.factors.rates,'Widerspricht');
 T.state.tab='journal';T.render();
 assert.match(element('#view').innerHTML,/Bestes zwischenzeitliches Ergebnis/);
 T.handleBound({dataset:{bind:'bestR'},type:'number',value:'1.4'});
 T.handleBound({dataset:{bind:'exitReason'},value:'Break-even'});
-const portfolio=A.openExposure([{pair:'EURUSD',direction:'Long'},{pair:'GBPUSD',direction:'Long'},{pair:'USDJPY',direction:'Short'}]);
+const portfolio=A.openExposure([{pair:'EURUSD',direction:'Long'},{pair:'GBPUSD',direction:'Long'},{pair:'USDJPY',direction:'Short'}].map(t=>({...t,status:'Offen'})),'CHF');
 assert(portfolio.includes('USD</th><td>0</td><td>3</td>'));
 T.state.route='home';T.state.id=null;T.render();
 assert.match(element('#view').innerHTML,/data-action="equity-point"/);
@@ -67,5 +133,5 @@ clickAction('equity-journal');
 assert.equal(T.state.tab,'journal');assert.equal(T.state.id,record.id);
 T.state.route='analytics';T.state.id=null;T.render();assert(element('#view').innerHTML.includes('EdgeFinder bestätigt, Rates widersprechen'));
 T.installEvents();listeners.change({target:{dataset:{analyticsFilter:'pair'},value:'USDCHF'}});assert.equal(T.analyticsFilters.pair,'USDCHF');for(const key of ['confidence','longCurrency','shortCurrency','edgefinder','rates','narrative','risk']){listeners.change({target:{dataset:{analyticsFilter:key},value:key==='confidence'?'High':'Keine Daten'}});assert(T.analyticsFilters[key]);}listeners.click({target:{closest:selector=>selector==='[data-analytics-reset]'?{}:null}});assert(Object.values(T.analyticsFilters).every(v=>v===''));assert(element('#view').innerHTML.includes('EdgeFinder bestätigt, Rates widersprechen'));
-T.state.route='trade';T.state.id=record.id;T.duplicateRecord();const copy=T.state.records.find(r=>r.id!==record.id);assert.equal(copy.bestR,undefined);assert.equal(copy.exitReason,undefined);assert(!copy.analyticsEntry);assert(!copy.analyticsRejectedAt);assert.equal(record.analyticsEntry.capturedAt,at);
+record.fields.reviewSlCurrentStop='1.2';T.state.route='trade';T.state.id=record.id;T.duplicateRecord();const copy=T.state.records.find(r=>r.id!==record.id);assert.equal(copy.fields.reviewSlCurrentStop,undefined);assert.equal(record.fields.reviewSlCurrentStop,'1.2');assert.equal(copy.bestR,undefined);assert.equal(copy.exitReason,undefined);assert(!copy.analyticsEntry);assert(!copy.analyticsRejectedAt);assert.equal(record.analyticsEntry.capturedAt,at);
 (async()=>{await T.saveNow();assert.equal(dbData.get(record.id).analyticsEntry.capturedAt,at);assert(!dbData.get(copy.id).analyticsEntry);const backup={format:'fx-edgefinder-companion-backup',version:1,records:[JSON.parse(JSON.stringify(record))],assets:[]};T.validateBackup(backup);await T.performImport(backup,'merge');const imported=T.state.records.find(r=>r.id!==record.id&&r.analyticsEntry);assert(imported);assert.equal(imported.bestR,'1.4');assert.equal(imported.exitReason,'Break-even');assert.equal(JSON.stringify(imported.analyticsEntry),JSON.stringify(record.analyticsEntry));console.log('PASS: analytics metrics, missing/zero values, dates, exclusions, snapshots, legacy/reopen/duplicate behavior, filters, persistence and escaping.');})().catch(e=>{console.error(e);process.exitCode=1});

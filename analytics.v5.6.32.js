@@ -29,22 +29,114 @@
   if(symbol.length!==6||!CURRENCIES.includes(base)||!CURRENCIES.includes(quote)||base===quote||!['Long','Short'].includes(t.direction))return {longCurrency:NO_DATA,shortCurrency:NO_DATA};
   return t.direction==='Long'?{longCurrency:base,shortCurrency:quote}:{longCurrency:quote,shortCurrency:base};
  }
- function openExposure(trades){
-  const counts=new Map();
-  let missing=0;
-  for(const trade of trades){
-   const {longCurrency,shortCurrency}=exposure(trade);
-   if(longCurrency===NO_DATA){missing++;continue}
-   for(const [currency,side] of [[longCurrency,'long'],[shortCurrency,'short']]){
-    if(!counts.has(currency))counts.set(currency,{long:0,short:0});
-    counts.get(currency)[side]++;
-   }
+ // The loss is measured from entry at the recorded stop, never from a live quote.
+ function positionRisk(t,accountCurrency,planned=false){
+  const f=t.fields||{},pct=number(f.riskPercent),account=number(f.account);
+  const entry=number(f.entry),stop=number(f.stop);
+  const sign=t.direction==='Long'?1:t.direction==='Short'?-1:0;
+  const supplied=!planned && f.reviewSlCurrentStop!=null && String(f.reviewSlCurrentStop).trim()!=='';
+  const active=supplied?number(f.reviewSlCurrentStop):stop;
+  const initial=pct>0?pct:null;
+  const distance=entry>0&&stop>0?sign*(entry-stop):null;
+  const factor=distance>0&&active>0?Math.max(0,sign*(entry-active)/distance):null;
+  const remaining=initial!==null&&factor!==null&&Number.isFinite(initial*factor)?initial*factor:null;
+  const currency=t.riskCurrency||accountCurrency;
+  const capital=account>0&&CURRENCIES.includes(currency)?account:null;
+  return {...exposure(t),initial,remaining,capital,currency,assumed:!planned&&!supplied&&remaining!==null,
+   wider:factor>1,legacy:capital!==null&&!t.riskCurrency&&!planned};
+ }
+ function riskSum(rows,key){
+  const known=rows.filter(row=>row[key]!==null),amounts=new Map();
+  let moneyCount=0;
+  for(const row of known){
+   if(!row.capital)continue;
+   const amount=row.capital*(row[key]/100);
+   if(!Number.isFinite(amount))continue;
+   amounts.set(row.currency,(amounts.get(row.currency)||0)+amount);
+   moneyCount++;
   }
-  const rows=[...counts.keys()].sort().map(currency=>{
-   const countsForCurrency=counts.get(currency);
-   return `<tr><th scope="row">${currency}</th><td>${countsForCurrency.long}</td><td>${countsForCurrency.short}</td></tr>`;
-  });
-  return `<section class="card card-pad"><h2>Währungsexposure</h2>${table(rows,'Richtung je Währung über alle offenen Positionen',['Währung','Long-Positionen','Short-Positionen'])}${missing?'<p>'+missing+' Position(en) ohne zuordenbares FX-Paar oder Richtung.</p>':''}</section>`;
+  const pct=known.reduce((sum,row)=>sum+row[key],0);
+  return {count:rows.length,known:known.length,pct:known.length===rows.length&&Number.isFinite(pct)?pct:null,amounts,moneyCount};
+ }
+ function riskBook(trades,accountCurrency,idea=null){
+  const rows=trades.filter(t=>t.status==='Offen'&&(!t.kind||t.kind==='trade')).map(t=>positionRisk(t,accountCurrency));
+  if(idea&&!['Offen','Geschlossen','Verworfen'].includes(idea.status))rows.push(positionRisk(idea,accountCurrency,true));
+  const sides=[];
+  for(const code of CURRENCIES)for(const side of ['long','short']){
+   const group=rows.filter(r=>r[side+'Currency']===code);
+   if(group.length)sides.push({code,side,count:group.length,initial:riskSum(group,'initial'),remaining:riskSum(group,'remaining')});
+  }
+  return {rows,sides,initial:riskSum(rows,'initial'),remaining:riskSum(rows,'remaining'),
+   missing:rows.filter(r=>r.longCurrency===NO_DATA).length,
+   assumed:rows.filter(r=>r.assumed).length,wider:rows.filter(r=>r.wider).length};
+ }
+ function riskPct(total){
+  if(total.pct===null)return 'offen ('+total.known+'/'+total.count+' erfasst)';
+  return total.pct>0&&total.pct<0.005?'&lt;0.01 %':total.pct.toFixed(2)+' %';
+ }
+ function riskMoney(total){
+  if(!total.count)return '';
+  if(total.moneyCount!==total.count)return 'Betrag offen · '+total.moneyCount+'/'+total.count+' erfasst';
+  return [...total.amounts].map(([currency,value])=>value.toFixed(2)+' '+currency).join(' + ');
+ }
+ function riskNotes(book){
+  const notes=[];
+  if(book.assumed)notes.push('Ursprünglicher SL angenommen bei '+book.assumed+' von '+book.rows.length+' Positionen.');
+  if(book.wider)notes.push('SL weiter als geplant bei '+book.wider+' Position(en).');
+  if(book.missing)notes.push(book.missing+' Position(en) ohne gültiges FX-Paar oder Richtung.');
+  if(book.remaining.pct===null)notes.push('Für das Restrisiko bitte Risiko, Entry und Stops prüfen.');
+  if(new Set(book.rows.filter(r=>r.capital).map(r=>r.currency)).size>1)notes.push('Mehrere Kontowährungen. Prozentwerte sind die Summe der Einzelrisiken, Beträge bleiben getrennt.');
+  if(book.rows.some(r=>r.legacy))notes.push('Bei älteren Einträgen ohne Währung gilt die eingestellte Kontowährung.');
+  return notes.join(' ');
+ }
+ function riskHeading(book){
+  return '<div class="portfolio-numbers">'+[['Initialrisiko',book.initial],['Restrisiko ab Entry',book.remaining]].map(([label,total])=>
+   '<div><span>'+label+'</span><strong>'+riskPct(total)+'</strong><small>'+riskMoney(total)+'</small></div>').join('')+'</div>';
+ }
+ function concentration(book){
+  const repeated=book.sides.filter(s=>s.count>1);
+  return repeated.length?'<div class="portfolio-warning">Gleiche Richtung · '+repeated.map(s=>
+   s.code+' '+(s.side==='long'?'Long':'Short')+' × '+s.count+' (Rest '+riskPct(s.remaining)+')').join(' · ')+'</div>':'';
+ }
+ function homeRisk(trades,currency){
+  const book=riskBook(trades,currency);
+  if(!book.rows.length)return '';
+  return '<div class="portfolio-home">'+riskHeading(book)+concentration(book)+
+   '<p class="text-small">'+riskNotes(book)+'</p><button class="button button-outline" data-nav="open">Währungsrisiko ansehen</button></div>';
+ }
+ function openExposure(trades,currency){
+  const book=riskBook(trades,currency);
+  const amount=s=>s?riskPct(s.initial)+' → '+riskPct(s.remaining)+'<br><small>'+riskMoney(s.initial)+' → '+riskMoney(s.remaining)+'</small>':'–';
+  const rows=CURRENCIES.map(code=>{
+   const sides=book.sides.filter(s=>s.code===code);
+   if(!sides.length)return '';
+   const long=sides.find(s=>s.side==='long'),short=sides.find(s=>s.side==='short');
+   return '<tr><th scope="row">'+code+'</th><td>'+(long?.count||0)+'</td><td>'+(short?.count||0)+'</td><td>'+amount(long)+'</td><td>'+amount(short)+'</td></tr>';
+  }).filter(Boolean);
+  return '<section class="card card-pad portfolio-card"><h2>Währungsexposure</h2>'+riskHeading(book)+concentration(book)+
+   '<p class="text-small">'+riskNotes(book)+'</p>'+table(rows,'Alle offenen Positionen · Initialrisiko → Restrisiko',['Währung','Long','Short','Long · Initial → Rest','Short · Initial → Rest'])+
+   '<p class="text-small">Jeder Trade zählt im Portfolio einmal und bei beiden Währungen jeweils vollständig. Die Währungszeilen lassen sich daher nicht addieren. Gegenpositionen bleiben getrennt.</p>'+
+   '<p class="text-small">Summe der erfassten Risiko-Prozente auf den jeweiligen Kontoständen. Beträge je Kontowährung. Geschätzter Verlust ab Entry bei Ausführung am SL mit unveränderter Positionsgrösse. Offene Gewinne, Gebühren, Kurslücken und Slippage bleiben unberücksichtigt.</p></section>';
+ }
+ function tradeRisk(trades,t,currency){
+  if(['Geschlossen','Verworfen'].includes(t.status))return '';
+  if(t.status==='Offen'){
+   const row=positionRisk(t,currency);
+   return '<div class="portfolio-preview"><strong>Diese Position · Rest '+riskPct(riskSum([row],'remaining'))+'</strong><p class="text-small">'+
+    (row.remaining===null?'Risiko, Entry und Stops prüfen.':row.assumed?'Ursprünglicher SL angenommen.':row.wider?'SL weiter als geplant.':'Ab Entry bis zum gesetzten SL, vor Kosten.')+'</p></div>';
+  }
+  const now=riskBook(trades,currency);
+  if(!now.rows.length)return '';
+  const next=riskBook(trades,currency,t),candidate=next.rows.at(-1);
+  const overlap=now.sides.filter(s=>candidate[s.side+'Currency']===s.code);
+  const warning=overlap.map(s=>{
+   const future=next.sides.find(x=>x.code===s.code&&x.side===s.side);
+   return '<div class="portfolio-warning">'+s.code+' '+(s.side==='long'?'Long':'Short')+' · '+s.count+' → '+future.count+' Positionen<br>Initial '+riskPct(s.initial)+' → '+riskPct(future.initial)+' · Rest '+riskPct(s.remaining)+' → '+riskPct(future.remaining)+'</div>';
+  }).join('');
+  return '<div class="portfolio-preview"><strong>Portfolio · jetzt → mit dieser Idee</strong>'+
+   '<p>Initial '+riskPct(now.initial)+' → '+riskPct(next.initial)+'<br>Rest ab Entry '+riskPct(now.remaining)+' → '+riskPct(next.remaining)+'</p>'+
+   '<p class="text-small">Restbetrag '+riskMoney(now.remaining)+' → '+riskMoney(next.remaining)+'</p>'+
+   warning+'<p class="text-small">'+riskNotes(now)+(candidate.longCurrency===NO_DATA?' Paar oder Richtung der Idee fehlt.':'')+'</p></div>';
  }
  function confidence(t){const v=entry(t)?.confidence;return ['High','Medium','Low'].includes(v)?v:NO_DATA}
  function rating(t,k){const v=entry(t)?.factors?.[k];return RATINGS.includes(v)?v:NO_DATA}
@@ -149,5 +241,5 @@
 <details class="card card-pad"><summary>Faktor-Kombinationen</summary><p class="text-small">Alle beobachteten Kombinationen, inklusive neutraler, widersprechender und fehlender Bewertungen. Dieselben Trades werden aus mehreren Blickwinkeln gezeigt; Tabellen nicht zusammenzählen. Kleine Gruppen sind keine belastbaren Gewinner-Filter.</p>${[['edgefinder','rates'],['rates','narrative'],['rates','risk'],['edgefinder','rates','narrative']].map(keys=>fold(keys.map(k=>FACTORS[k]).join(' + '),breakdown(a.closed,t=>combination(t,keys),'Kombination beim Öffnen'))).join('')}</details>
 <details class="card card-pad"><summary>Paare und Richtung</summary>${breakdown(a.closed,t=>(t.pair||'Paar fehlt')+' · '+(t.direction||'Richtung fehlt'),'Abgeschlossene Trades nach Paar und Richtung')}</details><details class="card card-pad"><summary>Ergebnisse nachvollziehen</summary>${fold('Historische Entry-Werte ansehen',historicalTable(a.closed))}${table(tradeRows,'Trades im gewählten Abschlusszeitraum',['Trade','Richtung','Abschluss','Ergebnis','Bestes R','Exit-Grund','Bewertungsgruppe'])}</details><details class="card card-pad"><summary>Verworfene Ideen · ${a.rejected.length}</summary><p class="text-small">Alle Zeiträume, mit den gewählten Paar-, Richtungs-, Währungs- und Snapshot-Filtern. Ideen ohne Entry-Snapshot erscheinen bei „Alle“ oder „Keine Daten“, nicht unter konkreten Confidence-/Faktorbewertungen. Nur verworfene Trade-Ideen, keine wiederholten Tagesbewertungen aus Morgenanalysen. Keine hypothetischen Gewinne oder Verluste. Ablehnungsgründe kannst du im Journal ergänzen. ${a.open} offene Trades für diese Auswahl bleiben ebenfalls ausserhalb der Ergebnisstatistik.</p>${table(rejectRows,'Verworfene Trade-Ideen',['Idee','Richtung','Ablehnungsgrund','Notizen'])}</details></div>`;
  }
- root.FXAnalytics={openExposure,homeEquity,number,day,capture,entry,group,stats,series,select,render,fundamentals,exposure,confidence,rating,detail,combination,grouped,emptyFilters,FILTER_KEYS};
+ root.FXAnalytics={riskBook,positionRisk,homeRisk,tradeRisk,openExposure,homeEquity,number,day,capture,entry,group,stats,series,select,render,fundamentals,exposure,confidence,rating,detail,combination,grouped,emptyFilters,FILTER_KEYS};
 })(typeof window==='undefined'?globalThis:window);
