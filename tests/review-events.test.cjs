@@ -245,12 +245,13 @@ select(m);
  for(const [h,band] of [[0,'six'],[6,'six'],[6.01,'day'],[24,'day'],[24.1,'two'],[48,'two'],[48.1,'later']]){
   assert.equal(rt.eventTiming(at(h),clock).band,band);
  }
- assert.equal(rt.eventTiming(at(-1),clock),null);
+ assert.equal(rt.eventTiming(at(-24),clock),null);
+ assert.equal(rt.eventTiming(at(-1),clock).band,'past');
  assert.equal(rt.eventTiming('2026-02-31',clock),null);
  assert.equal(rt.eventTiming('2026-12-14',clock).band,'unknown');
  const calendar=rt.defaultRecord('macro');
  const event={title:'CPI <UK>',currency:'GBP',at:at(4),impact:'High',id:'evt'};
- calendar.events=[event,{...event,id:'copy'},{...event,id:'past',at:at(-1),title:'Past'},
+ calendar.events=[event,{...event,id:'copy'},{...event,id:'past',at:at(-24),title:'Past'},
   {...event,id:'low',impact:'Medium',title:'Medium'},{...event,id:'future',at:at(60),title:'Later'},
   {...event,id:'usd',currency:'USD',title:'USD only'},{...event,id:'global',currency:'Global',title:'Summit',at:at(12)}];
  calendar.pairs.find(x=>x.pair==='GBPAUD').status='Watchlist';
@@ -288,7 +289,8 @@ select(m);
  trades[0].events.push({...event,title:'Privater Termin',at:at(2)});
  assert.match(rt.eventRiskHtml(calendar,trades[0],clock),/Privater Termin/);
  assert.doesNotMatch(rt.eventRiskHtml(calendar,trades[1],clock),/Privater Termin/);
- assert.equal(rt.eventRiskHtml(calendar,null,clock+25*hour),'');
+ assert.match(rt.eventRiskHtml(calendar,null,clock+25*hour),/Vor 1 Std/);
+ assert.equal(rt.eventRiskHtml(calendar,null,clock+49*hour),'');
  select(m);
 }
 {
@@ -312,6 +314,35 @@ select(m);
  assert.equal(rt.state.pairId,p.id);
  assert.equal(JSON.stringify(m),before);
  assert.deepEqual(clone(rt.pairScreen),{query:'',filter:'Alle',sort:'Paar',comparison:'yield'});
+}
+{
+ // CAD CPI at 14:30 local time, viewed ten minutes later on the same day.
+ const calendar=rt.defaultRecord('macro');
+ const event={title:'CPI m/m',currency:'CAD',at:'2026-12-14T14:30',impact:'High',id:'cpi'};
+ calendar.events=[event,...[15,16,17,18].map(h=>({...event,id:'n'+h,title:'Later '+h,at:'2026-12-14T'+h+':00'}))];
+ const open={...rt.defaultRecord('trade'),pair:'USDCAD',status:'Offen'};
+ const watch={...rt.defaultRecord('trade'),pair:'GBPCAD',status:'Watchlist'};
+ const other={...rt.defaultRecord('trade'),pair:'GBPJPY',status:'Offen'};
+ const base={...rt.defaultRecord('trade'),pair:'CADJPY',status:'Offen'};
+ rt.state.records=[calendar,open,watch,other,base];
+ const view=(time,t=null)=>rt.eventRiskHtml(calendar,t,new Date(time).getTime());
+ assert.match(view('2026-12-14T14:20'),/In 10 Min.*CAD · CPI m\/m/);
+ assert.match(view('2026-12-14T14:30'),/Jetzt.*CAD · CPI m\/m/);
+ const home=view('2026-12-14T14:40');
+ assert.match(home,/Vor 10 Min.*CAD · CPI m\/m/);
+ assert.equal(home.match(/CPI m\/m/g).length,1);
+ const past=home.split('Heute · vergangene Termine')[1];
+ for(const pair of ['USDCAD','GBPCAD','CADJPY'])assert(past.includes(pair));
+ assert.doesNotMatch(past,/GBPJPY|event-six/);
+ const idea=view('2026-12-14T14:40',open);
+ assert.match(idea,/Later 15/);
+ assert.match(idea,/Later 16/);
+ assert.match(idea,/Later 17/);
+ assert.doesNotMatch(idea,/Later 18/);
+ assert.match(idea,/CPI m\/m/);
+ assert.match(view('2026-12-14T23:59:59'),/CPI m\/m/);
+ assert.equal(view('2026-12-15T00:00'),'');
+ select(m);
 }
 // Render rates with missing metadata and retain real calculation blockers.
 for(const code of ['EUR','USD','CHF'])m.currencies[code]={bankRate:'3',pricing3m:'10',pricing12m:'20',pricingChange:'5',pricingChangeHorizon:'12M',yield2:'2',yield2Prev:'1.9',yield2Prev2:'1.8',real:'1'};

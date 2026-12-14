@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.44';
+const BUILD_VERSION='5.6.45';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -408,8 +408,14 @@ function openQualityCheck(key,code){
 // Time windows measure proximity only. Calendar inputs without an offset are browser-local.
 function eventTiming(at,clock){
  const date=qualityDate(at);
- if(!date||date.end<clock)return null;
+ if(!date)return null;
  const left=date.start-clock,hour=3600000;
+ if(date.end<clock){
+  if(date.dayOnly||localDate(date.start)!==localDate(clock))return null;
+  const minutes=Math.floor(-left/60000),h=Math.floor(minutes/60),min=minutes%60;
+  const label=minutes?'Vor '+(h?h+' Std. ':'')+(min?min+' Min.':''):'Gerade eben';
+  return {...date,band:'past',label,near:false};
+ }
  if(date.dayOnly)return {...date,band:'unknown',label:'Uhrzeit offen',near:left<=48*hour};
  const minutes=Math.ceil(left/60000),h=Math.floor(minutes/60),min=minutes%60;
  const band=left<=6*hour?'six':left<=24*hour?'day':left<=48*hour?'two':'later';
@@ -423,7 +429,7 @@ function eventTargets(m,trades){
  }
  return targets;
 }
-function upcomingRisks(m,targets,clock){
+function calendarRisks(m,targets,clock){
  const groups=new Map();
  const common=(m?.events||[]).filter(Boolean);
  const normalized=s=>String(s||'').trim().replace(/\s+/g,' ').toUpperCase();
@@ -499,11 +505,15 @@ function eventRiskHtml(m,trade=null,clock=Date.now()){
  if(trade&&!['Idee','Watchlist','Bereit','Offen'].includes(trade.status))return '';
  const targets=trade?[{pair:trade.pair,trade}]:eventTargets(m,tradeListRecords());
  if(!targets.length||trade&&!trade.pair)return '';
- const all=upcomingRisks(m,targets,clock);
- const rows=trade?all.slice(0,3):all.filter(x=>x.timing.near);
- if(!rows.length&&!trade)return '';
- return '<section class="card card-pad event-risk"><h3>'+(trade?'Nächste High-Impact-Termine · '+esc(trade.pair):'Event-Risiko · nächste 48 Stunden')+'</h3>'+
-  (rows.length?'<ul>'+rows.map(x=>eventRiskRow(x,!trade)).join('')+'</ul>':'<p>Keine passenden High-Impact-Termine gespeichert.</p>')+
+ const all=calendarRisks(m,targets,clock);
+ const future=all.filter(x=>x.timing.band!=='past');
+ const rows=trade?future.slice(0,3):future.filter(x=>x.timing.near);
+ const past=all.filter(x=>x.timing.band==='past').reverse();
+ if(!rows.length&&!past.length&&!trade)return '';
+ const list=items=>'<ul>'+items.map(x=>eventRiskRow(x,!trade)).join('')+'</ul>';
+ return '<section class="card card-pad event-risk"><h3>Event-Risiko'+(trade?' · '+esc(trade.pair):'')+'</h3>'+
+  (rows.length?'<h4>'+(trade?'Nächste High-Impact-Termine':'Nächste 48 Stunden')+'</h4>'+list(rows):trade?'<p>Keine weiteren passenden High-Impact-Termine gespeichert.</p>':'')+
+  (past.length?'<h4>Heute · vergangene Termine</h4>'+list(past):'')+
   '<p class="text-small">Gespeicherte Termine in lokaler Zeit. Die Farben zeigen die Zeit bis zum Termin · bis 6, 24 oder 48 Stunden.</p></section>';
 }
 function refreshEventRisk(){

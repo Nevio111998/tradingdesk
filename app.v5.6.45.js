@@ -1,4 +1,4 @@
-/* TradingDesk v5.6.44 – view helpers. The core supplies the already loaded records. */
+/* TradingDesk v5.6.45 – view helpers. The core supplies the already loaded records. */
 'use strict';
 (() => {
   const BANKS={USD:'Federal Reserve',EUR:'Europäische Zentralbank',GBP:'Bank of England',JPY:'Bank of Japan',AUD:'Reserve Bank of Australia',NZD:'Reserve Bank of New Zealand',CAD:'Bank of Canada',CHF:'Schweizerische Nationalbank'};
