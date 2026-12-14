@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.41';
+const BUILD_VERSION='5.6.42';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -405,6 +405,114 @@ function openQualityCheck(key,code){
  target?.scrollIntoView?.({block:'center'});
  target?.focus?.({preventScroll:true});
 }
+// Time windows measure proximity only. Calendar inputs without an offset are browser-local.
+function eventTiming(at,clock){
+ const date=qualityDate(at);
+ if(!date||date.end<clock)return null;
+ const left=date.start-clock,hour=3600000;
+ if(date.dayOnly)return {...date,band:'unknown',label:'Uhrzeit offen',near:left<=48*hour};
+ const minutes=Math.ceil(left/60000),h=Math.floor(minutes/60),min=minutes%60;
+ const band=left<=6*hour?'six':left<=24*hour?'day':left<=48*hour?'two':'later';
+ return {...date,band,near:band!=='later',label:!minutes?'Jetzt':band==='later'?'Später':'In '+(h?h+' Std. ':'')+(min?min+' Min.':'')};
+}
+function eventTargets(m,trades){
+ const targets=trades.filter(t=>['Offen','Watchlist'].includes(t.status)).map(t=>({pair:t.pair,trade:t}));
+ for(const p of m?.pairs||[]){
+  if(!p||!(p.status==='Watchlist'||p.status==='Ungeprüft'&&p.previousReview?.status==='Watchlist'))continue;
+  if(!targets.some(x=>x.pair===p.pair))targets.push({pair:p.pair,watch:p});
+ }
+ return targets;
+}
+function upcomingRisks(m,targets,clock){
+ const groups=new Map();
+ const common=(m?.events||[]).filter(Boolean);
+ const normalized=s=>String(s||'').trim().replace(/\s+/g,' ').toUpperCase();
+ for(const target of targets){
+  const {pair,trade}=target;
+  if(typeof pair!=='string'||pair.length!==6)continue;
+  const base=pair.slice(0,3),quote=pair.slice(3);
+  if(!C.includes(base)||!C.includes(quote)||base===quote)continue;
+  const events=common.slice();
+  for(const e of trade?.events||[]){
+   if(!e)continue;
+   // Prefer the current source over a copied catalyst, including edits and deletions.
+   if(e.sourceMacro&&e.sourceEvent){
+    if(e.sourceMacro===m?.id)continue;
+    const linked=findRecord(e.sourceMacro);
+    if(linked?.kind==='macro'){
+     const current=linked.events?.find(x=>x?.id===e.sourceEvent);
+     if(!current)continue;
+     // Daily copies have new IDs. A rescheduled event on the same day supersedes the old copy.
+     const original=qualityDate(current.at);
+     if(original&&common.some(x=>{
+      const date=qualityDate(x.at);
+      return date&&date.day===original.day&&normalized(x.currency)===normalized(current.currency)&&normalized(x.title)===normalized(current.title);
+     }))continue;
+     events.push(current);
+     continue;
+    }
+   }
+   events.push(e);
+  }
+  const relevant=events.filter(e=>e.impact==='High'&&eventCurrenciesMatch(e,base,quote));
+  for(const code of [base,quote]){
+   const at=m?.currencies?.[code]?.nextMeetingDate;
+   if(!validYieldDate(at))continue;
+   if(!relevant.some(e=>{
+    const date=qualityDate(e.at);
+    return date&&normalized(e.currency)===code&&localDate(date.start)===at&&importantRateDecision(e.title);
+   }))
+    relevant.push({currency:code,title:D.CURRENCIES[code].bank+' · Zinsentscheid',at});
+  }
+  for(const e of relevant){
+   const timing=eventTiming(e.at,clock);
+   if(!timing)continue;
+   const currency=normalized(e.currency)||'GLOBAL',title=String(e.title||'High-Impact-Termin').trim();
+   const key=JSON.stringify([currency,normalized(title),timing.start,timing.dayOnly]);
+   if(!groups.has(key))groups.set(key,{currency,title,timing,targets:new Set()});
+   groups.get(key).targets.add(target);
+  }
+ }
+ return [...groups.values()].sort((a,b)=>a.timing.start-b.timing.start);
+}
+function eventRiskRow(group,home){
+ const {currency,title,timing}=group,targets=[...group.targets];
+ const stamp=timing.dayOnly?dateFmt(new Date(timing.start)):dateTimeFmt(timing.raw);
+ const open=targets.filter(x=>x.trade?.status==='Offen');
+ const exposure=[];
+ if(home&&open.length>1){
+  exposure.push(open.length+' offene Trades');
+  for(const code of C.filter(c=>currency.includes(c))){
+   for(const side of ['Long','Short']){
+    const count=open.filter(({trade})=>window.FXAnalytics?.exposure?.(trade)?.[side.toLowerCase()+'Currency']===code).length;
+    if(count)exposure.push(count+' × '+code+' '+side);
+   }
+  }
+ }
+ const links=home?targets.map(({trade,watch,pair})=>trade?
+  '<button type="button" class="pair-screen-open" data-open="'+attr(trade.id)+'">'+esc([pair,trade.direction,trade.status].filter(Boolean).join(' · '))+'</button>':
+  btn('desk-pair',esc(pair)+' · Watchlist','ghost','data-pair-id="'+attr(watch.id)+'"')).join(''):'';
+ return `<li class="event-risk-row"><div><span class="event-clock event-${timing.band}">${esc(timing.label.trim())}</span> <strong>${esc(currency+' · '+title)}</strong> · ${esc(stamp)}</div>
+ ${exposure.length?'<strong>'+esc(exposure.join(' · '))+'</strong>':''}${links?'<div class="event-targets">'+links+'</div>':''}</li>`;
+}
+function eventRiskHtml(m,trade=null,clock=Date.now()){
+ if(trade&&!['Idee','Watchlist','Bereit','Offen'].includes(trade.status))return '';
+ const targets=trade?[{pair:trade.pair,trade}]:eventTargets(m,tradeListRecords());
+ if(!targets.length||trade&&!trade.pair)return '';
+ const all=upcomingRisks(m,targets,clock);
+ const rows=trade?all.slice(0,3):all.filter(x=>x.timing.near);
+ if(!rows.length&&!trade)return '';
+ return '<section class="card card-pad event-risk"><h3>'+(trade?'Nächste High-Impact-Termine · '+esc(trade.pair):'Event-Risiko · nächste 48 Stunden')+'</h3>'+
+  (rows.length?'<ul>'+rows.map(x=>eventRiskRow(x,!trade)).join('')+'</ul>':'<p>Keine passenden High-Impact-Termine gespeichert.</p>')+
+  '<p class="text-small">Gespeicherte Termine in lokaler Zeit. Die Farben zeigen die Zeit bis zum Termin · bis 6, 24 oder 48 Stunden.</p></section>';
+}
+function refreshEventRisk(){
+ const host=$('#event-risk');
+ if(!host)return;
+ const t=state.route==='trade'?current():null;
+ const html=eventRiskHtml(latestAnalysis(),t);
+ if(html!==host.innerHTML)host.innerHTML=html;
+}
 function renderHome(){
  const m=latestAnalysis(),trades=tradeListRecords(),open=trades.filter(t=>t.status==='Offen');
  const card=(title,body)=>panel('<div class="card-pad">'+sectionHeader(title)+body+'</div>');
@@ -422,7 +530,7 @@ function renderHome(){
  }
  const events=calendar.filter(e=>e&&qualityDate(e.at)?.end>=Date.now()&&(!pairs.length||pairs.some(pair=>eventCurrenciesMatch(e,pair.slice(0,3),pair.slice(3))))).sort((a,b)=>qualityDate(a.at).start-qualityDate(b.at).start);
  const actions=m?btn('week-open','Aktuelle Wochenanalyse öffnen','primary')+btn('desk-pairs','Paar-Screener öffnen'):'';
- return pageHead('Workspace','Heute',dateFmt(localDate()),actions)+dataQualityPanel(m,pairs)+(m?analysisComparison(m,watch,true):'')+renderTradeBalance()+'<div class="panel-grid"><div class="list-stack">'+
+ return pageHead('Workspace','Heute',dateFmt(localDate()),actions)+dataQualityPanel(m,pairs)+'<div id="event-risk">'+eventRiskHtml(m)+'</div>'+(m?analysisComparison(m,watch,true):'')+renderTradeBalance()+'<div class="panel-grid"><div class="list-stack">'+
  card('Erneut prüfen',reviews.map(({p,changes})=>btn('desk-pair',esc(p.pair)+' · '+esc(changes[0])+(changes.length>1?' · Weitere Änderungen':''),'outline',`data-pair-id="${attr(p.id)}"`)).join(' ')||'<p>Keine erfasste Änderung bei deinen beobachteten Paaren.</p>')+
  card('Wochenanalyse',m?recordRow(m):btn('new-macro','Morgenanalyse starten','primary'))+
  card('Nächste Termine',events.length?'<ul>'+events.map(e=>'<li>'+esc(e.currency||'Global')+' · '+esc(e.title||'Termin')+' · '+esc(qualityDate(e.at).dayOnly?dateFmt(e.at):dateTimeFmt(e.at))+'</li>').join('')+'</ul>':'<p>Keine anstehenden Termine für die aktuelle Auswahl erfasst.</p>')+
@@ -2517,7 +2625,7 @@ function tradeMarketContext(t){
  <dl>${facts.map(([name,value])=>`<div><dt>${name}</dt><dd>${esc(value??'Keine Daten')}</dd></div>`).join('')}</dl>
  <p class="text-small">Beim ersten Wechsel auf «Offen» gespeichert. Spätere Änderungen in der Checkliste bleiben separat.</p></section>`;
 }
-function renderTradeOverview(t){const stats=checklistStats(t);return `<div id="portfolio-preview">${tradePortfolio(t)}</div><div id="trade-focus">${tradeFocus(t)}</div><div id="trade-meeting-scenarios">${tradeMeetingScenarios(t)}</div>${tradeCatalystSummary(t)}<div class="review-strip"><div class="review-cell"><div class="label">Status</div><div class="value">${esc(t.status)}</div></div><div class="review-cell"><div class="label">Checklisten-Fortschritt</div><div class="value">${stats.done}/${stats.all} · ${stats.na} N/A</div></div><div class="review-cell"><div class="label">Eigene Setup-Qualität</div><div class="value">${esc(t.grade)}</div></div></div><div class="panel-grid trade-overview-layout"><div class="list-stack">${panel(`<div class="card-pad">${sectionHeader('Trade-Idee','Richtung und Marktmechanismus zuerst, danach der Chart.')}<div class="form-grid">${textField('title','Titel',t.title,'z. B. USDJPY – Rates Divergence','span-2')}${field('pair','Währungspaar','text','USDJPY',null,'Sechs Buchstaben, z. B. EURUSD.','',t.pair,'maxlength="6" style="text-transform:uppercase"')}${field('direction','Richtung','select','',['Long','Short'],'','',t.direction)}${field('status','Journal-Status','select','',D.status,'„Offen“ bedeutet, dass du eine tatsächliche Position dokumentierst, nicht dass die App eine Order ausführt.','',t.status)}${field('fields.confidence','Confidence der Trade-These','select','',['High','Medium','Low'],'','',get(t,'fields.confidence'))}</div>${boxField('fields.catalyst','Catalyst / dominanter Driver',get(t,'fields.catalyst'),'Was soll die Bewegung auslösen oder fortsetzen?')}${boxField('fields.fundamentalInvalidation','Was würde meine fundamentale These zerstören?',get(t,'fields.fundamentalInvalidation'),'Konkretes Repricing, Datenüberraschung oder Regimewechsel')}${boxField('notes','Weitere Trade-Notizen',t.notes,'Gedanken, offene Fragen, Watchlist …')}</div>`)}${t.macroSnapshot?'<details class="card card-pad"><summary>Idee übernommen am '+esc(dateTimeFmt(t.macroSnapshot.attachedAt))+'</summary>'+tradeMacroSummary(t)+'</details>':tradeMacroSummary(t)}<div id="trade-carry">${tradeCarryHtml(t)}</div>${tradeRatesHistoryHtml(t)}${tradeResearch(t)}${panel(`<div class="card-pad">${sectionHeader('Fundamentale Einschätzung','Vier Säulen: EdgeFinder + Zusatzchecks statt Double Counting.')}<p class="text-small">Beim ersten Markieren als „Offen“ werden diese Bewertungen für die Auswertung festgehalten. Beurteile die Faktoren relativ zur geplanten Richtung. Ein Widerspruch bleibt ein Widerspruch – die App macht daraus keinen künstlichen Score.</p>${tradeMarketContext(t)}<div id="trade-factor-summary">${tradeFactorSummary(t)}</div><div class="factor-grid">${D.FACTORS.map(f=>renderFactor(t,f)).join('')}</div></div>`)}</div><div class="list-stack">${panel(`<div class="card-pad">${sectionHeader('Trade Readiness','Ein Prüfprotokoll, kein automatisches Signal.')}<div id="readiness">${readinessHtml(t)}</div><div class="inline-actions mt-16">${btn('trade-checklist','Checkliste öffnen','outline')}${btn('trade-execution','Entry planen','outline')}</div></div>`)}${panel(`<div class="card-pad">${sectionHeader('Wichtige Catalysts',`${(t.events||[]).length} manuell erfasste Events`,btn('new-event','+ Event','ghost'))}${(t.events||[]).length?`<div class="list-stack">${t.events.slice(0,3).map(eventRow).join('')}</div>`:'<p class="text-small">Noch keine Events erfasst. Prüfe den Kalender für beide Währungen.</p>'}<div class="inline-actions mt-16">${btn('trade-events','Alle Catalysts','outline')}${sourceLink('calendar','Kalender öffnen')}</div></div>`)}</div></div>`}
+function renderTradeOverview(t){const stats=checklistStats(t);return `<div id="event-risk">${eventRiskHtml(latestAnalysis(),t)}</div><div id="portfolio-preview">${tradePortfolio(t)}</div><div id="trade-focus">${tradeFocus(t)}</div><div id="trade-meeting-scenarios">${tradeMeetingScenarios(t)}</div>${tradeCatalystSummary(t)}<div class="review-strip"><div class="review-cell"><div class="label">Status</div><div class="value">${esc(t.status)}</div></div><div class="review-cell"><div class="label">Checklisten-Fortschritt</div><div class="value">${stats.done}/${stats.all} · ${stats.na} N/A</div></div><div class="review-cell"><div class="label">Eigene Setup-Qualität</div><div class="value">${esc(t.grade)}</div></div></div><div class="panel-grid trade-overview-layout"><div class="list-stack">${panel(`<div class="card-pad">${sectionHeader('Trade-Idee','Richtung und Marktmechanismus zuerst, danach der Chart.')}<div class="form-grid">${textField('title','Titel',t.title,'z. B. USDJPY – Rates Divergence','span-2')}${field('pair','Währungspaar','text','USDJPY',null,'Sechs Buchstaben, z. B. EURUSD.','',t.pair,'maxlength="6" style="text-transform:uppercase"')}${field('direction','Richtung','select','',['Long','Short'],'','',t.direction)}${field('status','Journal-Status','select','',D.status,'„Offen“ bedeutet, dass du eine tatsächliche Position dokumentierst, nicht dass die App eine Order ausführt.','',t.status)}${field('fields.confidence','Confidence der Trade-These','select','',['High','Medium','Low'],'','',get(t,'fields.confidence'))}</div>${boxField('fields.catalyst','Catalyst / dominanter Driver',get(t,'fields.catalyst'),'Was soll die Bewegung auslösen oder fortsetzen?')}${boxField('fields.fundamentalInvalidation','Was würde meine fundamentale These zerstören?',get(t,'fields.fundamentalInvalidation'),'Konkretes Repricing, Datenüberraschung oder Regimewechsel')}${boxField('notes','Weitere Trade-Notizen',t.notes,'Gedanken, offene Fragen, Watchlist …')}</div>`)}${t.macroSnapshot?'<details class="card card-pad"><summary>Idee übernommen am '+esc(dateTimeFmt(t.macroSnapshot.attachedAt))+'</summary>'+tradeMacroSummary(t)+'</details>':tradeMacroSummary(t)}<div id="trade-carry">${tradeCarryHtml(t)}</div>${tradeRatesHistoryHtml(t)}${tradeResearch(t)}${panel(`<div class="card-pad">${sectionHeader('Fundamentale Einschätzung','Vier Säulen: EdgeFinder + Zusatzchecks statt Double Counting.')}<p class="text-small">Beim ersten Markieren als „Offen“ werden diese Bewertungen für die Auswertung festgehalten. Beurteile die Faktoren relativ zur geplanten Richtung. Ein Widerspruch bleibt ein Widerspruch – die App macht daraus keinen künstlichen Score.</p>${tradeMarketContext(t)}<div id="trade-factor-summary">${tradeFactorSummary(t)}</div><div class="factor-grid">${D.FACTORS.map(f=>renderFactor(t,f)).join('')}</div></div>`)}</div><div class="list-stack">${panel(`<div class="card-pad">${sectionHeader('Trade Readiness','Ein Prüfprotokoll, kein automatisches Signal.')}<div id="readiness">${readinessHtml(t)}</div><div class="inline-actions mt-16">${btn('trade-checklist','Checkliste öffnen','outline')}${btn('trade-execution','Entry planen','outline')}</div></div>`)}${panel(`<div class="card-pad">${sectionHeader('Wichtige Catalysts',`${(t.events||[]).length} manuell erfasste Events`,btn('new-event','+ Event','ghost'))}${(t.events||[]).length?`<div class="list-stack">${t.events.slice(0,3).map(eventRow).join('')}</div>`:'<p class="text-small">Noch keine Events erfasst. Prüfe den Kalender für beide Währungen.</p>'}<div class="inline-actions mt-16">${btn('trade-events','Alle Catalysts','outline')}${sourceLink('calendar','Kalender öffnen')}</div></div>`)}</div></div>`}
 // Read legacy pair transfers without rewriting stored records; explicit current values win.
 function tradeFactorValue(t,id){return t.factors?.[id]??(id==='edgefinder'?t.factors?.edge:undefined)??'Unbewertet';}
 function renderFactor(t,f){const v=tradeFactorValue(t,f.id),n=t.factorNotes?.[f.id]||'';return `<div class="factor-card"><div class="factor-header"><h4>${esc(f.title)}</h4>${badge(v,v==='Bestätigt'?'good':v==='Widerspricht'?'bad':v==='Neutral'?'neutral':v==='Nicht verfügbar'?'warn':'neutral')}</div><p>${esc(f.description)}</p><div class="field mt-16"><label for="factor-${f.id}">Beurteilung</label><select id="factor-${f.id}" data-factor="${f.id}">${options(D.outcomes,v)}</select></div><div class="field"><label for="factor-note-${f.id}">Kurze Begründung</label><textarea id="factor-note-${f.id}" data-factor-note="${f.id}" rows="2" placeholder="Evidenz und wichtigste Einschränkung …">${esc(n)}</textarea></div></div>`}
@@ -2552,7 +2660,7 @@ function renderSources(){const categories=['EdgeFinder','Workflow','Kalender','Z
 function renderSettings(){const last=localStorage.getItem('fxdesk-last-backup');return pageHead('DATEN & SICHERHEIT','Backup & Einstellungen','Deine Daten gehören dir. Sichere sie regelmässig, besonders bevor du den Browser wechselst oder Browserdaten löschst.')+`<div class="panel-grid"><div class="list-stack">${panel(`<div class="card-pad">${sectionHeader('Vollständiges Backup','Morgenanalysen, Trades, Screenshots, ChatGPT-Analysen, Zweitprüfungen, Eingabedaten, Trainingssammlung und EdgeFinder-Imports.')}${backupContents()}<div class="backup-warning"><strong>GitHub Pages ist keine Cloud-Datenbank.</strong><p>Deine Trade-Daten liegen ausschliesslich im jeweiligen Browserprofil und Gerät. Private Browserfenster, gelöschte Website-Daten oder ein Gerätewechsel können sie entfernen. Nutze regelmässig den vollständigen Export.</p></div><div class="inline-actions mt-16">${btn('export','Vollständiges JSON-Backup','primary')}${btn('import','Backup importieren','outline')}</div><p class="text-small mt-16">Letzter Export: ${last?dateTimeFmt(last):'Noch kein Backup erstellt'}. Der Import bietet „Zusammenführen“ oder „Bestehende Daten ersetzen“ an. Beides wird vorab bestätigt.</p></div>`)}${panel(`<div class="card-pad">${sectionHeader('Persönliche Risk-Filter','Deine Regeln – keine allgemeinen Empfehlungen.')}<div class="form-grid">${field('settings.minRR','Mindest-CRV (R)','number','2.0',null,'Nur ein Warnfilter, kein Nachweis eines positiven Erwartungswerts.','',state.settings.minRR)}${field('settings.maxRisk','Maximales Risiko pro Trade (%)','number','1.0',null,'Dein persönliches Limit. Prop-/Broker-Regeln separat prüfen.','',state.settings.maxRisk)}${field('settings.defaultRisk','Standard-Risiko bei neuer Idee (%)','number','0.5',null,'Kann in jeder Idee angepasst werden.','',state.settings.defaultRisk)}${field('settings.accountCurrency','Kontowährung','select','',C,'','',state.settings.accountCurrency)}</div><p class="text-small no-margin">Änderungen werden automatisch lokal gespeichert. Bereits erfasste Trade-Risiken werden nicht überschrieben.</p></div>`)}${panel(`<div class="card-pad">${sectionHeader('Daten löschen','Nur bewusst und nach einem Backup.')}<p class="text-small">Du kannst einzelne Ideen oder Screenshots direkt in der jeweiligen Ansicht entfernen. Hier lassen sich alle App-Daten endgültig löschen.</p>${btn('delete-all','Alle lokalen Daten löschen','danger')}</div>`)}</div><div class="list-stack">${panel(`<div class="card-pad">${sectionHeader('Datenspeicherung','Keine Registrierung und keine Serverdatenbank.')}<div class="review-list">${[['Datenbank','IndexedDB des aktuellen Browsers'],['Screenshots','Als Bilddateien in IndexedDB'],['Backup','JSON-Datei inklusive Bilddaten'],['Hosting','Statische HTML-, CSS- und JavaScript-Dateien'],['Synchronisierung','Nicht vorhanden'],['Live-Kurse','Nicht vorhanden – deine manuellen Daten'],['Trading / Orders','Keine Brokerverbindung, keine Orderausführung']].map(([a,b])=>`<div class="review-item"><strong>${a}</strong><p style="margin-left:auto;text-align:right">${b}</p></div>`).join('')}</div></div>`)}${panel(`<div class="card-pad">${sectionHeader('So verwendest du GitHub Pages')}<div class="callout-list">${[['1','Repository anlegen','Erstelle auf GitHub ein neues Repository, z. B. fx-edgefinder-companion.'],['2','Dateien hochladen','Lade den Inhalt des ZIPs in das Hauptverzeichnis hoch, nicht das ZIP als einzelne Datei.'],['3','Pages aktivieren','Settings → Pages → Deploy from a branch → main / (root) → Save.'],['4','Seite öffnen','GitHub zeigt dir die veröffentlichte URL an. Die App speichert Daten lokal pro Browser.']].map(([n,a,b])=>`<div class="callout-item"><div class="callout-number">${n}</div><div><strong>${a}</strong><p>${b}</p></div></div>`).join('')}</div><div class="inline-actions mt-16"><a class="button button-outline" href="https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site" target="_blank" rel="noopener noreferrer">GitHub-Anleitung ↗</a></div></div>`)}${panel(`<div class="card-pad">${sectionHeader('Version '+BUILD_VERSION+' · Hinweise')}<p class="text-small">Die App ist eine EdgeFinder-Ergänzung, Dokumentations- und Planungssoftware. Sie enthält keine Live-Datenanbindung, keine KI-API, keine Cloud-Synchronisierung und keine automatische Handelsfunktion. Ein Freigabe-Häkchen ersetzt keine eigenständige Risikoentscheidung.</p><p class="text-small no-margin">Für spätere Cloud-Synchronisierung wäre eine authentifizierte Datenbank mit Zugriffskontrolle, Backups und einer klaren Migration erforderlich. Veröffentliche niemals API-Schlüssel oder private Zugangsdaten in einem GitHub-Repository.</p></div>`)}</div></div>`}
 function replaceCheckRow(id){const doc=current(),item=D.tradeItems.find(x=>x.id===id);if(!doc||!item)return;const row=document.querySelector(`[data-check-row="${id}"]`);if(row){const holder=document.createElement('div');holder.innerHTML=renderCheckRow(doc,item);row.replaceWith(holder.firstElementChild)}refreshChecklistStats()}
 function refreshChecklistStats(){const doc=current();if(!doc||state.tab!=='checklist')return;const groups=doc.kind==='macro'?D.pairMacroGroups:D.tradeGroups;const s=checklistStats(doc,groups);const values=$$('.review-strip .review-cell .value');if(values.length>=3){values[0].textContent=s.done+' / '+s.all;values[1].textContent=s.na+' begründet';values[2].textContent=s.missing;}for(const g of groups){const el=$('#section-'+g.id);if(!el)continue;const ss=checklistStats(doc,[g]);const p=el.querySelector('.section-head .pill');if(p){p.textContent=ss.done+'/'+ss.all;p.className='pill '+(ss.missing?'neutral':'good')}}}
-function refreshLive(){if(state.route==='trade'&&current()){const t=current();const focus=$('#trade-focus');if(focus)focus.innerHTML=tradeFocus(t);const scenarios=$('#trade-meeting-scenarios');if(scenarios)scenarios.innerHTML=tradeMeetingScenarios(t);const carry=$('#trade-carry');if(carry)carry.innerHTML=tradeCarryHtml(t);const preview=$('#portfolio-preview');if(preview)preview.innerHTML=tradePortfolio(t);const r=$('#risk-results');if(r)r.innerHTML=riskHtml(t);const g=$('.panel-grid #risk-gates');if(g)g.innerHTML=renderRiskGates(t);const ready=$('#readiness');if(ready)ready.innerHTML=readinessHtml(t)}if(state.route==='macro'&&current()){const s=$('#macro-spread');if(s)s.innerHTML=spreadHtml(current())}refreshImageSources()}
+function refreshLive(){if(state.route==='trade'&&current()){refreshEventRisk();const t=current();const focus=$('#trade-focus');if(focus)focus.innerHTML=tradeFocus(t);const scenarios=$('#trade-meeting-scenarios');if(scenarios)scenarios.innerHTML=tradeMeetingScenarios(t);const carry=$('#trade-carry');if(carry)carry.innerHTML=tradeCarryHtml(t);const preview=$('#portfolio-preview');if(preview)preview.innerHTML=tradePortfolio(t);const r=$('#risk-results');if(r)r.innerHTML=riskHtml(t);const g=$('.panel-grid #risk-gates');if(g)g.innerHTML=renderRiskGates(t);const ready=$('#readiness');if(ready)ready.innerHTML=readinessHtml(t)}if(state.route==='macro'&&current()){const s=$('#macro-spread');if(s)s.innerHTML=spreadHtml(current())}refreshImageSources()}
 function refreshImageSources(){for(const el of $$('img[data-img-src]')){const id=el.dataset.imgSrc,a=state.assets.get(id);if(a){if(!state.imageUrls.has(id))state.imageUrls.set(id,URL.createObjectURL(a.blob));el.src=state.imageUrls.get(id)}}}
 function invalidateApproval(doc,key){if(doc.kind!=='trade'||!doc.approvalAt)return;if(key.startsWith('journal')||['status','realizedR','realizedPnl','realizedChf','openChf','bestR','worstR','exitReason','exitPrice','closedAt','notes','approvalNotes','grade','decision'].includes(key)||key.startsWith('fields.review'))return;doc.approvalAt='';if(doc.status==='Bereit')doc.status='Watchlist';}
 function handleBound(el){const doc=current(),key=el.dataset.bind;if(!key)return;let value=el.value;if(key==='pair')value=value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,6);if(el.type==='number')value=value.replace(',','.');if(key.startsWith('settings.')){if(key==='settings.accountCurrency'){
@@ -2764,6 +2872,9 @@ case'confirm-modal':{const cb=state.pendingAction;closeModal();if(cb)await cb();
 case'export-trade':break;
 default:break}}
 function installEvents(){
+ window.setInterval?.(()=>{if(!document.hidden)refreshEventRisk()},30000);
+ window.addEventListener('focus',refreshEventRisk);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshEventRisk()});
  document.addEventListener('change',e=>{
   const slot=e.target.dataset?.compareSlot;
   if(slot===undefined)return;
