@@ -40,12 +40,13 @@ function runtime() {
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={chooseComparison,comparisonBody,pairScreenTable,pairRatesMatrixHtml,pairScreenRates,spreadHtml,state,D,pairNeedsReview,pairBasis,rememberPairBasis,captureExistingPairReviews,handlePairCheck,relevantPairEvents,selectedPairEvent,pairEventPicker,pairScreenData,tradeEventChanges,tradeCatalystSummary,tradeEventSyncNotice,tradeEventSyncModal,syncTradeEvents,rekeyCopiedEvents,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={renderMacroOverview,applyMacro,tradeMarketContext,chooseComparison,comparisonBody,pairScreenTable,pairRatesMatrixHtml,pairScreenRates,spreadHtml,state,D,pairNeedsReview,pairBasis,rememberPairBasis,captureExistingPairReviews,handlePairCheck,relevantPairEvents,selectedPairEvent,pairEventPicker,pairScreenData,tradeEventChanges,tradeCatalystSummary,tradeEventSyncNotice,tradeEventSyncModal,syncTradeEvents,rekeyCopiedEvents,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
   const addon=read('app.v'+JSON.parse(read('build-info.json')).version+'.js');
   vm.runInContext(addon.split('  const observer=new MutationObserver')[0]+'window.test.addonHtml=addonHtml;})();',context);
   vm.runInContext(read('analytics.v'+JSON.parse(read('build-info.json')).version+'.js'),context);
   const api = context.window.test;
+  api.analytics=context.window.FXAnalytics;
   api.state.db = db;
   return { ...api, element, listeners, storage, detailNodes,syncNodes };
 }
@@ -61,6 +62,50 @@ const rt=runtime();
 const m=rt.defaultRecord('macro');m.date='2026-09-10';
 const select=r=>Object.assign(rt.state,{records:[m,...(r===m?[]:[r])],id:r.id,record:r,route:r.kind==='macro'?'macro':'trade',tab:'overview'});
 select(m);
+{
+ const analysis=rt.defaultRecord('macro');
+ analysis.fields={riskRegime:'Risk-Off',marketSummary:'Öl und Inflation'};
+ assert.match(rt.renderMacroOverview(analysis),/value="Risk-Off" selected/);
+ const p=analysis.pairs.find(x=>x.pair==='EURUSD');
+ p.direction='Short Bias';
+ const idea=rt.pairTradeRecord(analysis,p);
+ assert.equal(idea.fields.riskRegime,'Risk-Off');
+ assert.equal(idea.fields.driverMain,analysis.fields.marketSummary);
+ assert.match(rt.renderTradeOverview(idea),/data-bind="fields.riskRegime"/);
+ assert(!rt.dailyMacroCopy(analysis,'2026-12-15').fields.riskRegime);
+ assert.equal(analysis.fields.riskRegime,'Risk-Off');
+ idea.fields.riskRegime='Neutral';
+ idea.fields.driverMain='Rates <USD>';
+ idea.fields.riskEvidence='VIX <20';
+ idea.fields.edgePairScore='0';
+ rt.applyMacro(idea,analysis);
+ assert.equal(idea.fields.riskRegime,'Neutral');
+ rt.analytics.capture(idea,'Idee','Offen','2026-12-14T11:00:00Z');
+ idea.status='Offen';
+ idea.fields.riskRegime='Strong Risk-On';
+ idea.fields.driverMain='Verändert';
+ idea.fields.riskEvidence='';
+ const html=rt.tradeMarketContext(idea);
+ assert.match(html,/Neutral/);
+ assert.match(html,/Rates &lt;USD&gt;/);
+ assert.match(html,/VIX &lt;20/);
+ assert.match(html,/Paar-Score<\/dt><dd>0</);
+ assert.doesNotMatch(html,/Strong Risk-On|Verändert/);
+ assert(rt.renderTradeOverview(idea).includes(html));
+ idea.status='Geschlossen';
+ idea.realizedR=1;
+ const legacy=clone(idea);
+ delete legacy.analyticsEntry;
+ const rows=[idea,legacy];
+ assert.equal(rt.analytics.select(rows,{riskRegime:'Neutral'}).closed[0],idea);
+ assert.equal(rt.analytics.select(rows,{riskRegime:'Strong Risk-On'}).closed.length,0);
+ assert.equal(rt.analytics.select(rows,{riskRegime:'Keine Daten'}).closed[0],legacy);
+ assert.match(rt.analytics.render(rows),/Bei 1 von 2 geschlossenen Trades/);
+ assert.match(rt.analytics.render(rows),/data-analytics-filter="riskRegime"/);
+ idea.direction='Long';
+ assert.match(rt.tradeMarketContext(idea),/Kein passender Einstiegsstand/);
+ assert.equal(rt.analytics.select(rows,{riskRegime:'Keine Daten'}).closed.length,2);
+}
 // Render rates with missing metadata and retain real calculation blockers.
 for(const code of ['EUR','USD','CHF'])m.currencies[code]={bankRate:'3',pricing3m:'10',pricing12m:'20',pricingChange:'5',pricingChangeHorizon:'12M',yield2:'2',yield2Prev:'1.9',yield2Prev2:'1.8',real:'1'};
 for(const pair of ['EURUSD','USDCHF']){
