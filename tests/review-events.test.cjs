@@ -40,10 +40,11 @@ function runtime() {
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={pairScreenTable,pairRatesMatrixHtml,pairScreenRates,spreadHtml,state,D,pairNeedsReview,pairBasis,rememberPairBasis,captureExistingPairReviews,handlePairCheck,relevantPairEvents,selectedPairEvent,pairEventPicker,pairScreenData,tradeEventChanges,tradeCatalystSummary,tradeEventSyncNotice,tradeEventSyncModal,syncTradeEvents,rekeyCopiedEvents,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={chooseComparison,comparisonBody,pairScreenTable,pairRatesMatrixHtml,pairScreenRates,spreadHtml,state,D,pairNeedsReview,pairBasis,rememberPairBasis,captureExistingPairReviews,handlePairCheck,relevantPairEvents,selectedPairEvent,pairEventPicker,pairScreenData,tradeEventChanges,tradeCatalystSummary,tradeEventSyncNotice,tradeEventSyncModal,syncTradeEvents,rekeyCopiedEvents,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
   const addon=read('app.v'+JSON.parse(read('build-info.json')).version+'.js');
   vm.runInContext(addon.split('  const observer=new MutationObserver')[0]+'window.test.addonHtml=addonHtml;})();',context);
+  vm.runInContext(read('analytics.v'+JSON.parse(read('build-info.json')).version+'.js'),context);
   const api = context.window.test;
   api.state.db = db;
   return { ...api, element, listeners, storage, detailNodes,syncNodes };
@@ -99,6 +100,49 @@ for(const pair of ['EURUSD','USDCHF']){
   assert(html.indexOf('Weitere Rates-Details')<html.indexOf('2Y-Repricing vs. 2W'));
   assert.match(html,/Erwartetes Leitzins-Differential 12M/);
  }
+}
+// A comparison is scoped to its analysis and uses the same Base-minus-Quote data as the screener.
+{
+ const sample=clone(m);
+ sample.id='comparison';
+ const eur=sample.pairs.find(p=>p.pair==='EURUSD'),usd=sample.pairs.find(p=>p.pair==='USDCHF');
+ eur.direction='Long Bias';
+ usd.direction='Short Bias';
+ eur.thesis='<b>untrusted</b>';
+ sample.currencies.EUR.pricingChange='7';
+ sample.currencies.EUR.yield2='2.1';
+ sample.currencies.CHF.pricing3mNote='3M-Näherung';
+ sample.carry={day:sample.date,values:{EURUSD:0,USDCHF:-20}};
+ const before=clone(sample);
+ rt.chooseComparison(sample,0,'EURUSD');
+ rt.chooseComparison(sample,1,'EURUSD');
+ rt.chooseComparison(sample,2,'INVALID');
+ assert.doesNotMatch(rt.comparisonBody(sample),/<table/);
+ rt.chooseComparison(sample,1,'USDCHF');
+ let html=rt.comparisonBody(sample);
+ assert.match(html,/USD · mehrfach Short/);
+ assert.match(html,/\+2.0 bp/);
+ assert.match(html,/\+10.0 bp/);
+ assert.match(html,/Carry<\/th><td><span class="">0.0 bp<\/span><\/td><td><span class="pricing-negative">-20.0 bp/);
+ assert.match(html,/3M-Näherung/);
+ assert.match(html,/&lt;b&gt;untrusted/);
+ assert.doesNotMatch(html,/<b>untrusted/);
+ assert.deepEqual(sample,before);
+ assert.doesNotMatch(rt.comparisonBody({...sample,id:'other'}),/<table/);
+ rt.chooseComparison(sample,2,'EURCHF');
+ usd.direction='Long Bias';
+ html=rt.comparisonBody(sample);
+ assert.equal(html.match(/data-pair-tab=/g).length,3);
+ assert.match(html,/USD · gegenläufig/);
+ usd.direction='Neutral';
+ sample.currencies.USD.pricingChangeHorizon='3M';
+ delete sample.currencies.CHF.yield2Prev;
+ html=rt.comparisonBody(sample);
+ assert.doesNotMatch(html,/compare-overlap/);
+ assert.match(html,/Relatives Repricing<\/th><td>Nicht berechnet/);
+ assert.match(html,/2Y Δ 1W<\/th><td>[^]*?<\/td><td>–<\/td>/);
+ rt.chooseComparison(sample,1,'');
+ assert.equal(rt.comparisonBody(sample).match(/data-pair-tab=/g).length,2);
 }
 assert(!/indikativ/i.test(rt.pairScreenRates({value:5,horizon:'12M',indicative:true,source:'auto'})));
 m.currencies.USD.pricingChangeHorizon='3M';

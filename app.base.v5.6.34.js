@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.33';
+const BUILD_VERSION='5.6.34';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -1127,10 +1127,10 @@ function syncTradeEvents(){
 }
 function pairScreenData(m,p){
  const base=p.pair.slice(0,3),quote=p.pair.slice(3),a=m.currencies?.[base]||{},b=m.currencies?.[quote]||{};
- const {repriceResult:rates,spreadDelta1}=ratesMatrixValues(a,b,p,{base,quote,a,b,events:m.events||[]});
+ const matrix=ratesMatrixValues(a,b,p,{base,quote,a,b,events:m.events||[]});
  const ref=qualityDate(m.date);
  const event=ref?(m.events||[]).filter(e=>e&&e.impact==='High'&&eventCurrenciesMatch(e,base,quote)).map(e=>({e,date:qualityDate(e.at)})).filter(x=>x.date&&x.date.day>=ref.day).sort((x,y)=>x.date.start-y.date.start)[0]:null;
- return {p,rates,event,spreadDelta1};
+ return {p,rates:matrix.repriceResult,event,spreadDelta1:matrix.spreadDelta1,matrix};
 }
 function pairScreenRows(m){
  const query=pairScreen.query.toUpperCase().replace(/[^A-Z]/g,'');
@@ -1644,11 +1644,91 @@ function pairScreenSummary(m,p){
  const facts=[['EdgeFinder-Bias',edge],['Renditespread (Base − Quote)',spread===null?'Nicht berechnet':signed(spread,1)+' bp'],['These',p.thesis],['Invalidierung',p.invalidation]];
  return `<button type="button" class="button button-ghost" data-pair-screen-back>← Zum Paar-Screener</button><h2>${esc(p.pair)} · Entscheidung</h2><dl>${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'Offen')}</dd></div>`).join('')}</dl><p>Nächster High-Impact-Termin ab Analyse-Datum · ${pairScreenEvent(event)}</p><p><strong>Seit deiner letzten Prüfung</strong> · ${esc(changes[0]||((p.reviewBasis||p.lastPairReview?.basis)?'Keine Änderung':'Kein Vergleichsstand erfasst'))}</p>${changes.length>1?pairDetailHtml(m.id,p.id,'changes','Alle Änderungen','<ul>'+changes.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>'):''}<div class="inline-actions">${btn('pair-watch',p.status==='Watchlist'?'Auf der Watchlist':'Auf Watchlist','outline',p.status==='Watchlist'?'disabled':'')}${btn('create-trade-from-pair','Trade-Idee erstellen','primary')}${btn('pair-research','Zweitmeinung einholen')}</div>${pricingStand(m,p.pair)}${carryHtml(pairCarry(m,p.pair),p.pair,p.direction==='Long Bias'?'Long':p.direction==='Short Bias'?'Short':'')}${pairProbabilityHtml(m,p.pair)}${pairHistoryHtml(p.pair,pairRatesHistory(m,p.pair),"Gespeicherte Beobachtungen")}<p><strong>Sitzungstreiber</strong> · ${esc(pairDriverText(p.pair,p.direction,path))}</p>${pairMeetingHtml(p.pair,path)}${history}`;
 }
-function refreshPairScreen(){const m=current();if(!m||m.kind!=='macro')return;const table=$('#pair-screen-results');if(table)table.innerHTML=pairScreenTable(m);const summary=$('#pair-screen-summary');const p=pairData(m,state.pairId);if(summary&&p)summary.innerHTML=pairScreenSummary(m,p);const decision=$('#pair-decision-summary');if(decision&&p)decision.innerHTML=pairDecisionHtml(m,p);}
+// Selection belongs to this view only. Never write it into the analysis or trade.
+const compareSelections=new Map();
+function comparisonChoices(m){
+ const valid=new Set(m.pairs.map(p=>p.pair));
+ return (compareSelections.get(m.id)||['','','']).map(code=>valid.has(code)?code:'');
+}
+function chooseComparison(m,index,code){
+ const choices=comparisonChoices(m);
+ if(!Number.isInteger(index)||index<0||index>=choices.length)return;
+ if(code&&(!m.pairs.some(p=>p.pair===code)||choices.some((c,i)=>i!==index&&c===code)))return;
+ choices[index]=code;
+ compareSelections.set(m.id,choices);
+}
+function comparisonOverlap(columns){
+ const legs=new Map();
+ for(const {p} of columns){
+  const direction={'Long Bias':'Long','Short Bias':'Short'}[p.direction];
+  if(!direction)continue;
+  const {longCurrency,shortCurrency}=window.FXAnalytics.exposure({pair:p.pair,direction});
+  for(const [currency,side] of [[longCurrency,'Long'],[shortCurrency,'Short']]){
+   if(!C.includes(currency))continue;
+   if(!legs.has(currency))legs.set(currency,[]);
+   legs.get(currency).push({side,pair:p.pair});
+  }
+ }
+ return [...legs].filter(([,items])=>items.length>1).map(([currency,items])=>{
+  const same=items.every(x=>x.side===items[0].side);
+  return '<p class="compare-overlap"><strong>'+currency+' · '+(same?'mehrfach '+items[0].side:'gegenläufig')+'</strong> · '+
+   items.map(x=>esc(x.pair)+' '+x.side).join(' · ')+'</p>';
+ }).join('');
+}
+function comparisonTable(m,selected){
+ if(selected.length<2)return '<p class="text-small">Wähle mindestens zwei verschiedene Paare aus.</p>';
+ const columns=selected.map(p=>{
+  const base=p.pair.slice(0,3),quote=p.pair.slice(3);
+  const data=pairScreenData(m,p);
+  return {...data,base,quote,a:m.currencies?.[base]||{},b:m.currencies?.[quote]||{}};
+ });
+ const row=(label,cell)=>'<tr><th scope="row">'+label+'</th>'+columns.map(x=>'<td>'+cell(x)+'</td>').join('')+'</tr>';
+ const metric=(label,key)=>row(label,x=>pricingBpHtml(x.matrix[key]));
+ const fact=key=>({p})=>esc(p[key]||'–');
+ const overlap=comparisonOverlap(columns);
+ return `<p class="text-small">Analyse vom ${esc(dateFmt(m.date))} · Werte in bp, Base minus Quote, auch bei Short. Carry vor Broker-Swap${m.carry?.day?' vom '+esc(dateFmt(m.carry.day)):''}. Ein Strich bedeutet fehlende oder nicht vergleichbare Daten.</p>
+ ${overlap?'<div class="compare-alert">'+overlap+'<small>Aus dem gewählten Bias, ohne Positionsgrössen.</small></div>':''}
+ <div class="compare-scroll" tabindex="0" role="region" aria-label="Paarvergleich">
+ <table class="compare-table"><thead><tr><th scope="col">Kennzahl</th>${columns.map(({p})=>`<th scope="col"><button class="pair-screen-open" type="button" data-pair-tab="${attr(p.id)}" aria-label="${attr(p.pair)} öffnen">${esc(p.pair)} ↗</button></th>`).join('')}</tr></thead>
+ <tbody>
+ ${row('Bias · Confidence',({p})=>esc([p.direction,p.confidence].filter(Boolean).join(' · ')||'–'))}
+ ${row('Status',({p})=>esc(p.status||'Ungeprüft')+(pairNeedsReview(m,p)?'<small>Neu prüfen</small>':''))}
+ ${row('EdgeFinder',fact('edge'))}
+ ${row('Relatives Repricing',x=>esc(pairScreenRates(x.rates)))}
+ ${metric('2Y Δ 1W','spreadDelta1')}
+ ${row('Carry',({p})=>pricingBpHtml(pairCarry(m,p.pair)?.bp))}
+ ${row('3M Pricing',({matrix,a,b,base,quote})=>pricingBpHtml(matrix.diff3)+
+   [[base,a],[quote,b]].filter(([,d])=>d.pricing3mNote).map(([code,d])=>'<small>'+esc(code+' · '+d.pricing3mNote)+'</small>').join(''))}
+ ${metric('12M Pricing','diff12')}
+ ${metric('2Y-Differential','spread')}
+ ${metric('Real Yield','realDiff')}
+ ${row('Zentralbank-Ton',({base,quote,a,b})=>esc(base+' · '+(a.tone||'–'))+'<br>'+esc(quote+' · '+(b.tone||'–')))}
+ ${row('Nächster High-Impact-Termin',x=>pairScreenEvent(x.event))}
+ ${row('Technisches Setup',fact('technical'))}
+ ${row('These',fact('thesis'))}
+ ${row('Invalidierung',fact('invalidation'))}
+ </tbody></table></div>`;
+}
+function comparisonBody(m){
+ const choices=comparisonChoices(m);
+ const pairs=[...m.pairs].sort((a,b)=>a.pair.localeCompare(b.pair));
+ const selected=choices.map(code=>pairs.find(p=>p.pair===code)).filter(Boolean);
+ const controls=choices.map((code,i)=>`<label>Paar ${i+1}${i===2?' (optional)':''}<select id="compare-slot-${i}" data-compare-slot="${i}"><option value="">Paar wählen</option>${pairs.map(p=>`<option value="${attr(p.pair)}"${code===p.pair?' selected':choices.includes(p.pair)?' disabled':''}>${esc(p.pair)}</option>`).join('')}</select></label>`).join('');
+ return '<div class="compare-controls">'+controls+'<button type="button" class="button button-ghost" data-compare-clear>Auswahl leeren</button></div><div aria-live="polite">'+comparisonTable(m,selected)+'</div>';
+}
+function refreshComparison(m,focus){
+ const host=$('#pair-comparison');
+ if(!host)return;
+ host.innerHTML=comparisonBody(m);
+ if(focus!==undefined)$('#compare-slot-'+focus)?.focus({preventScroll:true});
+}
+function refreshPairScreen(){const m=current();if(!m||m.kind!=='macro')return;refreshComparison(m);const table=$('#pair-screen-results');if(table)table.innerHTML=pairScreenTable(m);const summary=$('#pair-screen-summary');const p=pairData(m,state.pairId);if(summary&&p)summary.innerHTML=pairScreenSummary(m,p);const decision=$('#pair-decision-summary');if(decision&&p)decision.innerHTML=pairDecisionHtml(m,p);}
 function renderPairShortlist(m){
  const pairs=pairList(m);state.pairId=pairs.some(p=>p.id===state.pairId)?state.pairId:pairs[0]?.id;
  const stats=macroPairStats(m),p=pairData(m,state.pairId);
- return `<div class="review-strip pair-review-strip">${[['Paare',stats.pairs],['Kandidaten',pairList(m).filter(p=>p.status==='Kandidat').length],['Watchlist',stats.watch],['Bereit',stats.ready]].map(([k,v])=>`<div class="review-cell"><div class="label">${k}</div><div class="value">${v}</div></div>`).join('')}</div><section class="card pair-screen"><h2>FX Paar-Screener</h2><p>Alle Paare im Blick. Bias und Status sind deine Bewertungen. Repricing zeigt die relative Erwartungsänderung; es ist keine Trade-Empfehlung.</p><div class="pair-screen-controls"><label>Paar suchen<input type="search" id="pair-screen-search" placeholder="z. B. CHF oder EURUSD" value="${attr(pairScreen.query)}"></label><label>Filter<select id="pair-screen-filter">${['Alle','Ungeprüft','Kandidaten','Watchlist','Long','Short','Neutral','Bereit','Verworfen'].map(x=>`<option${x===pairScreen.filter?' selected':''}>${x}</option>`).join('')}</select></label><label>Sortierung<select id="pair-screen-sort">${[['Paar','Paar A–Z'],['Repricing','Absolutes Repricing (bp)'],['Status','Status: Bereit zuerst']].map(([v,t])=>`<option value="${v}"${v===pairScreen.sort?' selected':''}>${t}</option>`).join('')}</select></label><label>Wochenvergleich<select id="pair-screen-comparison"><option value="yield">2Y-Differential</option><option value="meeting"${pairScreen.comparison==='meeting'?' selected':''}>Nächste Sitzung</option></select></label></div><p class="pair-screen-note">Base minus Quote · Carry vor Broker-Swap${m.carry?.day?' vom '+esc(dateFmt(m.carry.day)):''} · Termine ab ${esc(dateFmt(m.date))}. Bei Sortierung nach Repricing zählt der Betrag. Fehlende Werte stehen dann zuletzt.</p><div id="pair-screen-results">${pairScreenTable(m)}</div></section><label class="pair-navigator">Direkt zur Paaranalyse<select id="pair-screen-select">${pairs.map(x=>`<option value="${attr(x.id)}"${x.id===state.pairId?' selected':''}>${esc(x.pair)}</option>`).join('')}</select></label><section id="pair-screen-summary" class="card pair-screen-summary" tabindex="-1">${p?pairScreenSummary(m,p):''}</section>${p?renderSelectedPair(m,p.id):''}`;
+ return `<div class="review-strip pair-review-strip">${[['Paare',stats.pairs],['Kandidaten',pairList(m).filter(p=>p.status==='Kandidat').length],['Watchlist',stats.watch],['Bereit',stats.ready]].map(([k,v])=>`<div class="review-cell"><div class="label">${k}</div><div class="value">${v}</div></div>`).join('')}</div>
+ ${pairDetailHtml(m.id,'screener','compare','Paarvergleich','<div id="pair-comparison">'+comparisonBody(m)+'</div>','2 bis 3 Paare')}
+ <section class="card pair-screen"><h2>FX Paar-Screener</h2><p>Alle Paare im Blick. Bias und Status sind deine Bewertungen. Repricing zeigt die relative Erwartungsänderung; es ist keine Trade-Empfehlung.</p><div class="pair-screen-controls"><label>Paar suchen<input type="search" id="pair-screen-search" placeholder="z. B. CHF oder EURUSD" value="${attr(pairScreen.query)}"></label><label>Filter<select id="pair-screen-filter">${['Alle','Ungeprüft','Kandidaten','Watchlist','Long','Short','Neutral','Bereit','Verworfen'].map(x=>`<option${x===pairScreen.filter?' selected':''}>${x}</option>`).join('')}</select></label><label>Sortierung<select id="pair-screen-sort">${[['Paar','Paar A–Z'],['Repricing','Absolutes Repricing (bp)'],['Status','Status: Bereit zuerst']].map(([v,t])=>`<option value="${v}"${v===pairScreen.sort?' selected':''}>${t}</option>`).join('')}</select></label><label>Wochenvergleich<select id="pair-screen-comparison"><option value="yield">2Y-Differential</option><option value="meeting"${pairScreen.comparison==='meeting'?' selected':''}>Nächste Sitzung</option></select></label></div><p class="pair-screen-note">Base minus Quote · Carry vor Broker-Swap${m.carry?.day?' vom '+esc(dateFmt(m.carry.day)):''} · Termine ab ${esc(dateFmt(m.date))}. Bei Sortierung nach Repricing zählt der Betrag. Fehlende Werte stehen dann zuletzt.</p><div id="pair-screen-results">${pairScreenTable(m)}</div></section><label class="pair-navigator">Direkt zur Paaranalyse<select id="pair-screen-select">${pairs.map(x=>`<option value="${attr(x.id)}"${x.id===state.pairId?' selected':''}>${esc(x.pair)}</option>`).join('')}</select></label><section id="pair-screen-summary" class="card pair-screen-summary" tabindex="-1">${p?pairScreenSummary(m,p):''}</section>${p?renderSelectedPair(m,p.id):''}`;
 }
 
 function pairDirectionalFactor(direction,value,longValue,shortValue){
@@ -2429,7 +2509,23 @@ case'close-modal':closeModal();break;
 case'confirm-modal':{const cb=state.pendingAction;closeModal();if(cb)await cb();break}
 case'export-trade':break;
 default:break}}
-function installEvents(){document.addEventListener('toggle',e=>{rememberCurrencyDetail(e.target);rememberPairDetail(e.target)},true);document.addEventListener('click',async e=>{if(e.target.closest('[data-analytics-reset]')){Object.keys(analyticsFilters).forEach(k=>analyticsFilters[k]='');render();return;}if(e.target.closest('[data-pair-screen-back]')){window.FXOpenPairScreener?.();$('#pair-screen-search')?.scrollIntoView({block:'center'});$('#pair-screen-search')?.focus({preventScroll:true});return}const nav=e.target.closest('[data-nav]');if(nav){if(nav.dataset.nav==='research'){state.researchPair=null;state.researchMacro=null;}state.filter='all';navigate(nav.dataset.nav);return}const open=e.target.closest('[data-open]');if(open){const r=findRecord(open.dataset.open);if(r)navigate(r.kind==='trade'?'trade':'macro',r.id);return}const tab=e.target.closest('[data-tab]');if(tab){state.tab=tab.dataset.tab;render();return}const cur=e.target.closest('[data-currency]');if(cur){const fromTabs=cur.classList.contains('currency-tab'),fromSidebar=cur.classList.contains('currency-quick-row');state.currency=cur.dataset.currency;render();if(fromTabs)document.querySelector('.currency-nav [data-currency="'+state.currency+'"]')?.focus({preventScroll:true});if(fromSidebar)document.querySelector('.currency-sidebar [data-currency="'+state.currency+'"]')?.focus({preventScroll:true});return}const pt=e.target.closest('[data-pair-tab]');if(pt){state.pairId=pt.dataset.pairTab;render();$('#pair-screen-summary')?.scrollIntoView({block:'start'});$('#pair-screen-summary')?.focus({preventScroll:true});return}const check=e.target.closest('[data-check-na]');if(check){handleCheck(check.dataset.checkNa,'na');return}const help=e.target.closest('[data-check-help]');if(help){handleCheckHelp(help.dataset.checkHelp);return}const edit=e.target.closest('[data-edit-event]');if(edit){renderEventEditor(edit.dataset.editEvent);return}const de=e.target.closest('[data-delete-event]');if(de){const id=de.dataset.deleteEvent,doc=current();confirmAction('Event löschen?','Dieses Event wird aus dem aktuellen Eintrag entfernt.',()=>{doc.events=doc.events.filter(x=>x.id!==id);updateRecord(doc);render()},'Löschen',true);return}const dj=e.target.closest('[data-delete-journal]');if(dj){const id=dj.dataset.deleteJournal,doc=current();confirmAction('Journaleintrag löschen?','Diese Notiz wird endgültig entfernt.',()=>{doc.journal=doc.journal.filter(x=>x.id!==id);updateRecord(doc);render()},'Löschen',true);return}const di=e.target.closest('[data-delete-image]');if(di){const id=di.dataset.deleteImage;confirmAction('Screenshot löschen?','Das Bild wird aus dieser Analyse entfernt.',()=>deleteImage(id),'Bild löschen',true);return}const oi=e.target.closest('[data-open-image]');if(oi){showImage(oi.dataset.openImage);return}const act=e.target.closest('[data-action]');if(act){e.preventDefault();try{await dispatch(act.dataset.action,act)}catch(err){toast(err.message||String(err),'error');console.error(err)}return}if(e.target.id==='modal')closeModal()});
+function installEvents(){
+ document.addEventListener('change',e=>{
+  const slot=e.target.dataset?.compareSlot;
+  if(slot===undefined)return;
+  const m=current();
+  if(m?.kind!=='macro')return;
+  chooseComparison(m,Number(slot),e.target.value);
+  refreshComparison(m,Number(slot));
+ });
+ document.addEventListener('click',e=>{
+  if(!e.target.closest('[data-compare-clear]'))return;
+  const m=current();
+  if(m?.kind!=='macro')return;
+  compareSelections.delete(m.id);
+  refreshComparison(m,0);
+ });
+ document.addEventListener('toggle',e=>{rememberCurrencyDetail(e.target);rememberPairDetail(e.target)},true);document.addEventListener('click',async e=>{if(e.target.closest('[data-analytics-reset]')){Object.keys(analyticsFilters).forEach(k=>analyticsFilters[k]='');render();return;}if(e.target.closest('[data-pair-screen-back]')){window.FXOpenPairScreener?.();$('#pair-screen-search')?.scrollIntoView({block:'center'});$('#pair-screen-search')?.focus({preventScroll:true});return}const nav=e.target.closest('[data-nav]');if(nav){if(nav.dataset.nav==='research'){state.researchPair=null;state.researchMacro=null;}state.filter='all';navigate(nav.dataset.nav);return}const open=e.target.closest('[data-open]');if(open){const r=findRecord(open.dataset.open);if(r)navigate(r.kind==='trade'?'trade':'macro',r.id);return}const tab=e.target.closest('[data-tab]');if(tab){state.tab=tab.dataset.tab;render();return}const cur=e.target.closest('[data-currency]');if(cur){const fromTabs=cur.classList.contains('currency-tab'),fromSidebar=cur.classList.contains('currency-quick-row');state.currency=cur.dataset.currency;render();if(fromTabs)document.querySelector('.currency-nav [data-currency="'+state.currency+'"]')?.focus({preventScroll:true});if(fromSidebar)document.querySelector('.currency-sidebar [data-currency="'+state.currency+'"]')?.focus({preventScroll:true});return}const pt=e.target.closest('[data-pair-tab]');if(pt){state.pairId=pt.dataset.pairTab;render();$('#pair-screen-summary')?.scrollIntoView({block:'start'});$('#pair-screen-summary')?.focus({preventScroll:true});return}const check=e.target.closest('[data-check-na]');if(check){handleCheck(check.dataset.checkNa,'na');return}const help=e.target.closest('[data-check-help]');if(help){handleCheckHelp(help.dataset.checkHelp);return}const edit=e.target.closest('[data-edit-event]');if(edit){renderEventEditor(edit.dataset.editEvent);return}const de=e.target.closest('[data-delete-event]');if(de){const id=de.dataset.deleteEvent,doc=current();confirmAction('Event löschen?','Dieses Event wird aus dem aktuellen Eintrag entfernt.',()=>{doc.events=doc.events.filter(x=>x.id!==id);updateRecord(doc);render()},'Löschen',true);return}const dj=e.target.closest('[data-delete-journal]');if(dj){const id=dj.dataset.deleteJournal,doc=current();confirmAction('Journaleintrag löschen?','Diese Notiz wird endgültig entfernt.',()=>{doc.journal=doc.journal.filter(x=>x.id!==id);updateRecord(doc);render()},'Löschen',true);return}const di=e.target.closest('[data-delete-image]');if(di){const id=di.dataset.deleteImage;confirmAction('Screenshot löschen?','Das Bild wird aus dieser Analyse entfernt.',()=>deleteImage(id),'Bild löschen',true);return}const oi=e.target.closest('[data-open-image]');if(oi){showImage(oi.dataset.openImage);return}const act=e.target.closest('[data-action]');if(act){e.preventDefault();try{await dispatch(act.dataset.action,act)}catch(err){toast(err.message||String(err),'error');console.error(err)}return}if(e.target.id==='modal')closeModal()});
 document.addEventListener('input',e=>{const el=e.target;if(el.id==='pair-screen-search'){pairScreen.query=el.value;refreshPairScreen();return}if(el.matches('[data-bind]'))handleBound(el);else if(el.matches('[data-check-note]'))handleNote(el);else if(el.matches('[data-factor-note]')){const doc=current();if(doc){doc.factorNotes[el.dataset.factorNote]=el.value;invalidateApproval(doc,'factor.'+el.dataset.factorNote);updateRecord(doc)}}else if(el.matches('[data-image-caption],[data-image-phase]')){const a=state.assets.get(el.dataset.imageCaption||el.dataset.imagePhase);if(a){if(el.dataset.imagePhase)a.phase=el.value;else a.caption=el.value;state.saveChain=state.saveChain.catch(()=>{}).then(()=>put('assets',a));$('#save-status').textContent='Speichert Bildnotiz …';state.saveChain.then(()=>$('#save-status').textContent='Alles gespeichert').catch(()=>toast('Bildnotiz konnte nicht gespeichert werden.','error'))}}else if(el.matches('[data-list-search]')){state.query=el.value;applyListFilter()}});
 document.addEventListener('change',e=>{const el=e.target;if(Object.hasOwn(analyticsFilters,el.dataset.analyticsFilter)){analyticsFilters[el.dataset.analyticsFilter]=el.value;render();$('#analytics-'+el.dataset.analyticsFilter)?.focus();return;}if(['pair-screen-filter','pair-screen-sort','pair-screen-comparison'].includes(el.id)){pairScreen[el.id.slice('pair-screen-'.length)]=el.value;refreshPairScreen();return}if(el.id==='pair-screen-select'){state.pairId=el.value;render();$('#pair-screen-summary')?.scrollIntoView({block:'start'});$('#pair-screen-summary')?.focus({preventScroll:true});return}if(el.matches('[data-pair-check]')){handlePairCheck(el)}else if(el.matches('[data-check]')){handleCheck(el.dataset.check,'check')}else if(el.matches('[data-factor]')){const doc=current();if(doc){doc.factors[el.dataset.factor]=el.value;invalidateApproval(doc,'factor.'+el.dataset.factor);updateRecord(doc);const card=el.closest('.factor-card'),p=card?.querySelector('.pill');if(p){p.textContent=el.value;p.className='pill '+(el.value==='Bestätigt'?'good':el.value==='Widerspricht'?'bad':el.value==='Nicht verfügbar'?'warn':'neutral')}const ready=$('#readiness');if(ready)ready.innerHTML=readinessHtml(doc)}}else if(el.matches('[data-list-filter]')){state.filter=el.value;applyListFilter()}});
 // Match the sticky tabs to the actual topbar height, including text zoom.
