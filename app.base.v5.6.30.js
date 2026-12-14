@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.29';
+const BUILD_VERSION='5.6.30';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -58,7 +58,7 @@ const progress=(done,total)=>`<div class="progress-inline"><div class="progress-
 function checklistStats(doc,groups=D.tradeGroups){let done=0,total=0,na=0;for(const g of groups)for(const i of g.items){let s=doc.checklist?.[i.id];if(s==='done')done++;else if(s==='na')na++;else total++;}return {done,total:done+total,na,all:done+total+na,missing:total};}
 function sourceResourceList(keys){return sourceLinks(keys)}
 function toast(message,type='success'){const el=$('#toast');el.textContent=message;el.className='toast show '+type;clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.classList.remove('show'),3600)}
-function modal(title,body,actions=''){const host=$('#modal');host.innerHTML=`<div class="modal-card" role="dialog" aria-modal="true" aria-label="${attr(title)}"><h2>${esc(title)}</h2>${body}<div class="modal-actions">${actions||btn('close-modal','Schliessen')}</div></div>`;host.querySelector('button,input,select,textarea')?.focus()}
+function modal(title,body,actions='',cardClass=''){const host=$('#modal');host.innerHTML=`<div class="modal-card${cardClass?' '+attr(cardClass):''}" role="dialog" aria-modal="true" aria-label="${attr(title)}"><h2>${esc(title)}</h2>${body}<div class="modal-actions">${actions||btn('close-modal','Schliessen')}</div></div>`;host.querySelector('button,input,select,textarea')?.focus()}
 function closeModal(){const host=$('#modal');host.innerHTML='';state.modalHandler=null;state.pendingAction=null}
 function confirmAction(title,description,callback,label='Bestätigen',danger=false){state.pendingAction=callback;modal(title,`<p>${esc(description)}</p>`,`${btn('close-modal','Abbrechen')}${btn('confirm-modal',esc(label),danger?'danger':'primary')}`)}
 function markDirty(){state.dirty=true;state.revision++;$('#save-status').textContent='Ungespeicherte Änderungen';clearTimeout(state.saveTimer);state.saveTimer=setTimeout(()=>saveNow(),450)}
@@ -367,9 +367,10 @@ function meetingWeek(m,code){
 let ratesPreview=null;
 // Validate the extension payload before any part of a currency is committed.
 function ratesRowError(r){
+ if(r.code==='USD'&&r.rateField!=='midpoint')return 'Fed-Midpoint fehlt. Bitte Add-on 2.2.3 verwenden.';
  if(!validRatesRow(r))return 'Ungültiges Datum, Zins oder Wahrscheinlichkeit.';
  const dates=r.meetings;
- if(!r.decisions)return 'Sitzungsdaten fehlen. Bitte Add-on 2.2.2 verwenden.';
+ if(!r.decisions)return 'Sitzungsdaten fehlen. Bitte Add-on 2.2.3 verwenden.';
  if(!Array.isArray(dates)||dates[0]!==r.meeting||dates.some((d,i)=>
   !validYieldDate(d)||(i>0&&dates[i-1]>=d)||!Number.isFinite(r.decisions?.[d]?.bp))){
   return 'Sitzungspfad fehlt, ist doppelt oder ungeordnet.';
@@ -427,8 +428,9 @@ function weeklyCurveImport(row,horizon){
  const target=shiftYieldDate(row.day,-7),earliest=shiftYieldDate(target,-3);
  function compare(day,previousMeeting,past){
   // Both rates are percentages. Keep source precision until the final bp delta.
-  const delta=Number(((live-past)*100).toFixed(1));
-  return {date,horizon,delta,day,live,past,previousMeeting};
+  const rawDelta=(live-past)*100;
+  const delta=Number(rawDelta.toFixed(1));
+  return {date,horizon,delta,rawDelta,day,live,past,previousMeeting};
  }
  let fallback=null;
  for(const day of Object.keys(history).sort().reverse()){
@@ -549,7 +551,7 @@ function storePricingImport(row,horizon){
   snapshot[key]=point;
  }
  if(row.week && row.week.horizon===horizon && Number.isFinite(row.week.delta)){
-  snapshot.selected={bp:row.week.delta,meeting:row.week.date,horizon,previousDay:row.week.day,previousMeeting:row.week.previousMeeting};
+  snapshot.selected={bp:row.week.rawDelta??row.week.delta,meeting:row.week.date,horizon,previousDay:row.week.day,previousMeeting:row.week.previousMeeting};
  }
 }
 function pricingImportsFrom(...sources){
@@ -667,8 +669,8 @@ function pricingImportTable(m,c){
 }
 function readRatesFor(doc){
  ratesPreview=null;
- if(document.documentElement.dataset.ratesAddon!=='json-2'){
-  modal('Rates importieren','<p>Installiere die Tradingdesk-Erweiterung 2.2.2 und hinterlege den Cookie im Add-on für Edge oder Chrome und lade diese Seite neu.</p><a href="./rates-addon.zip" download>Erweiterung herunterladen</a>');
+ if(document.documentElement.dataset.ratesAddon!=='json-2-midpoint'){
+  modal('Rates importieren','<p>Für den Fed-Midpoint brauchst du das Add-on ab Version 2.2.3. Entpacke die ZIP im Erweiterungsordner, lade die Erweiterung in Edge oder Chrome neu und aktualisiere diese Seite.</p><a href="./rates-addon.zip?v=2.2.3" download>Erweiterung herunterladen</a>');
   return;
  }
  modal('Rates importieren','<p id="rates-reading">Zinspfade werden von RateProbability geladen …</p>');
@@ -680,6 +682,7 @@ function readRatesFor(doc){
   try{data=JSON.parse(e.detail)}catch{data={}}
   if(!Array.isArray(data?.rows)){modal('Rates importieren','<p>'+esc(data?.error||'Abruf fehlgeschlagen.')+'</p>');return}
   const valid=[];
+  const columns=['Währung','Stand','Sitzung','Zins','Nächste','3M','12M','Hike / Hold / Cut (%)','Wochenvergleich (lokal)'];
   const lines=C.map(code=>{
    const matches=data.rows.filter(r=>r?.code===code);
    const row=matches[0];
@@ -693,28 +696,32 @@ function readRatesFor(doc){
    const horizon=d?.pricingChangeHorizon??'12M';
    row.week=weeklyCurveImport(row,horizon);
    const week=row.week;
-   const comparison=week?horizon+' · '+dateFmt(week.date)+' · '+week.delta+' bp seit '+dateFmt(week.day):'Keine Übernahme ('+(horizon||'Horizont offen')+')';
    valid.push(row);
+   const value=(number,note='')=>'<strong>'+esc(String(number))+'</strong>'+(note?'<small>'+esc(note)+'</small>':'');
    const horizonValue=(key,h)=>{
     if(row[key]===null)return '–';
-    if(key==='quarter'&&row.quarterApproxDays)return row.quarter+' bp · '+quarterNote(row.quarterApproxDays,row.meeting);
-    return row[key]+' bp · '+dateFmt(pricingMeeting(row,h));
+    const note=key==='quarter'&&row.quarterApproxDays?
+     quarterNote(row.quarterApproxDays,row.meeting):dateFmt(pricingMeeting(row,h));
+    return value(row[key]+' bp',note);
    };
    const split=[row.hike,row.hold,row.cut];
-   const probability=split.every(v=>v===null)?pricingProbabilityNote(row.next,row.step):
-    split.map(v=>v===null?'–':Number(v.toFixed(4))).join(' / ')+' ('+row.step+' bp)';
-   const cells=[row.code,dateFmt(row.day),dateFmt(row.meeting),row.rate,row.next,
+   const probability=split.every(v=>v===null)?esc(pricingProbabilityNote(row.next,row.step)):
+    value(split.map(v=>v===null?'–':Number(v.toFixed(4))).join(' / '),row.step+' bp Schritt');
+   const comparison=week?value(week.delta.toFixed(1)+' bp',horizon+' · '+dateFmt(week.date)+' seit '+dateFmt(week.day))+
+    weeklyFallbackTip(week.date,week.previousMeeting):esc('Keine Übernahme ('+(horizon||'Horizont offen')+')');
+   const cells=[value(row.code),esc(dateFmt(row.day)),esc(dateFmt(row.meeting)),
+    value(row.rate+' %',code==='USD'?'Fed-Midpoint':''),value(row.next+' bp'),
     horizonValue('quarter','3M'),horizonValue('year','12M'),probability,comparison];
-   const tip=week?weeklyFallbackTip(week.date,week.previousMeeting):'';
-   return '<tr>'+cells.map((v,i)=>'<td>'+esc(String(v))+(i===cells.length-1?tip:'')+'</td>').join('')+'</tr>';
+   return '<tr>'+cells.map((v,i)=>'<td data-label="'+attr(columns[i])+'">'+v+'</td>').join('')+'</tr>';
   }).join('');
   ratesPreview={id:doc.id,rows:valid,carry:currentCarry(data.carry)};
   const carry=ratesPreview.carry;
   const carryInfo=!carry||carry.day<(doc.carry?.day||'')?'Carry wird nicht aktualisiert.':('Carry · '+dateFmt(carry.day)+' · '+Object.keys(carry.values).length+' von 56 Richtungen');
   const notice='<p>'+valid.length+' von '+C.length+' Währungen · '+esc(carryInfo)+'</p>'+
    '<p>Übersprungene Währungen bleiben unverändert. Fehlende Importwerte ersetzen beim erneuten Import den bisherigen Wert desselben Tages. Frühere Tage bleiben erhalten.</p>';
-  modal('RateProbability · Vorschau',notice+'<div style="overflow-x:auto"><table><thead><tr>'+['Währung','Stand','Sitzung','Zins %','Nächste bp','3M bp','12M bp','Hike / Hold / Cut % (Schritt)','Wochenvergleich (lokal)'].map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+lines+'</tbody></table></div>',
-   btn('close-modal','Abbrechen')+(valid.length?btn('apply-rates-import',valid.length+' Währungen übernehmen','primary'):''));
+  modal('RateProbability · Vorschau',notice+'<div class="rates-preview"><table><thead><tr>'+
+   columns.map(label=>'<th scope="col">'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'+lines+'</tbody></table></div>',
+   btn('close-modal','Abbrechen')+(valid.length?btn('apply-rates-import',valid.length+' Währungen übernehmen','primary'):''),'rates-dialog');
  };
  const timer=setTimeout(()=>{
   document.removeEventListener('tradingdesk-rates-result',receive);
@@ -725,7 +732,7 @@ function readRatesFor(doc){
 }
 function clearImportedWeek(d){
  d.pricingChange='';
- for(const field of ['AsOf','HistoricalAsOf','RefPeriod','Meeting','PreviousMeeting','CurrentBp','PreviousBp','Source','Method','Instrument'])delete d['pricingChange'+field];
+ for(const field of ['Raw','AsOf','HistoricalAsOf','RefPeriod','Meeting','PreviousMeeting','CurrentBp','PreviousBp','Source','Method','Instrument'])delete d['pricingChange'+field];
 }
 async function saveRatesPreview(doc){
  if(!ratesPreview?.rows.length || ratesPreview.id!==doc?.id || doc.kind!=='macro')return;
@@ -738,7 +745,7 @@ async function saveRatesPreview(doc){
   const d=currencyData(doc,r.code),currency=history[r.code]??={},series=currency[r.meeting]??={};
   if(r.week && r.week.horizon===(d.pricingChangeHorizon??'12M')){
    const w=r.week;
-   Object.assign(d,{pricingChange:String(w.delta),pricingChangeAsOf:r.day,pricingChangeHistoricalAsOf:w.day,
+   Object.assign(d,{pricingChange:String(w.delta),pricingChangeRaw:w.rawDelta,pricingChangeAsOf:r.day,pricingChangeHistoricalAsOf:w.day,
     pricingChangeUnit:'bp',pricingChangeMethod:'OIS',pricingChangeInstrument:'RateProbability · Implied Rate Path',
     pricingChangeSource:source,pricingChangeRefPeriod:w.horizon+(w.previousMeeting===w.date?' · gleicher Sitzungstermin':' · letzter verfügbarer Sitzungstermin')+' (lokaler JSON-Vergleich)',
     pricingChangeMeeting:w.date,pricingChangePreviousMeeting:w.previousMeeting,pricingChangeCurrentBp:(w.live-r.rate)*100,pricingChangePreviousBp:(w.past-r.rate)*100});
@@ -898,7 +905,7 @@ function currencyWatchHtml(m,c){const events=currencyUpcomingEvents(m,c),referen
 function currencySidebarHtml(m,c){const cur=D.CURRENCIES[c];return `<aside class="currency-sidebar" aria-label="Währungsübersicht und Recherche"><section class="currency-overview-card card"><h3>Alle Währungen im Blick</h3><div class="currency-overview-labels" aria-hidden="true"><span>Währung</span><span>Bias</span><span>Conf.</span></div><div id="currency-quick-list">${currencyOverviewHtml(m,c)}</div></section><section id="currency-watch" class="currency-watch card">${currencyWatchHtml(m,c)}</section><details class="currency-details currency-research card" data-currency-detail="${attr(m.id+':'+c+':sources')}"${currencyDetailOpen(m.id+':'+c+':sources')}><summary><span class="currency-details-copy"><strong>Quellen & Recherche</strong></span></summary><div class="currency-details-body">${sourceResourceList([cur.source,cur.rate,cur.yield,...cur.other])}<p class="currency-sidebar-note">${esc(cur.focus)}</p></div></details></aside>`;}
 function refreshCurrencySidebar(doc,key){if(state.route!=='macro'||state.tab!=='currencies')return;if(key==='currencies.'+state.currency+'.bias'||key==='currencies.'+state.currency+'.confidence'){const el=$('#currency-quick-list');if(el)el.innerHTML=currencyOverviewHtml(doc,state.currency);}if(key==='currencies.'+state.currency+'.nextMeetingDate'){const el=$('#currency-watch');if(el)el.innerHTML=currencyWatchHtml(doc,state.currency);}}
 function syncCurrencyNavHeight(){const nav=$('.currency-nav');if(nav)document.documentElement.style.setProperty('--fx-currency-nav-height',nav.getBoundingClientRect().height+'px');}
-function renderCurrencies(m){const c=state.currency,CUR=D.CURRENCIES[c],d=currencyData(m,c);return `<section class="card card-pad">${btn('read-rates-import','Rates importieren','primary')} <a class="button button-ghost" href="./rates-addon.zip" download>Add-on 2.2 herunterladen</a><p class="text-small">${C.map(code=>code+' · '+(validYieldDate(m.currencies?.[code]?.bankRateAsOf)?dateFmt(m.currencies[code].bankRateAsOf):'kein Stand')).join(' / ')}</p></section><nav class="currency-tabs currency-nav" aria-label="Währung auswählen">${C.map(x=>`<button type="button" class="currency-tab ${x===c?'active':''}" data-currency="${x}" aria-pressed="${x===c}" aria-label="${attr(x+' · '+D.CURRENCIES[x].name)}">${x}</button>`).join('')}</nav><section id="currency-summary" class="currency-summary card" aria-label="Aktuelle Währungsübersicht">${currencySummaryHtml(m,c)}</section><details class="currency-details currency-pair-comparison card" data-currency-detail="${attr(m.id+':pair')}"${currencyDetailOpen(m.id+':pair')}><summary><span class="currency-details-copy"><strong>Paarvergleich</strong><span>2Y- und Realzins-Differential berechnen</span></span><span class="currency-details-action"><span class="when-closed">Rechner öffnen</span><span class="when-open">Rechner schliessen</span></span></summary><div class="currency-details-body"><p class="currency-section-note">Schnellvergleich deiner Währungsdaten. Die vollständige Bewertung bleibt in der FX Paar-Makro-Checkliste.</p><div class="form-grid">${field('fields.compareBase','Base Currency','select','',C,'','',get(m,'fields.compareBase')||'USD')}${field('fields.compareQuote','Quote Currency','select','',C,'','',get(m,'fields.compareQuote')||'JPY')}</div><div id="macro-spread">${spreadHtml(m)}</div></div></details><div class="panel-grid currency-work-layout"><div class="list-stack">${currencyInputSections(m,c,d)}</div>${currencySidebarHtml(m,c)}</div>`}
+function renderCurrencies(m){const c=state.currency,CUR=D.CURRENCIES[c],d=currencyData(m,c);return `<section class="card card-pad">${btn('read-rates-import','Rates importieren','primary')} <a class="button button-ghost" href="./rates-addon.zip?v=2.2.3" download>Add-on 2.2.3 herunterladen</a><p class="text-small">${C.map(code=>code+' · '+(validYieldDate(m.currencies?.[code]?.bankRateAsOf)?dateFmt(m.currencies[code].bankRateAsOf):'kein Stand')).join(' / ')}</p></section><nav class="currency-tabs currency-nav" aria-label="Währung auswählen">${C.map(x=>`<button type="button" class="currency-tab ${x===c?'active':''}" data-currency="${x}" aria-pressed="${x===c}" aria-label="${attr(x+' · '+D.CURRENCIES[x].name)}">${x}</button>`).join('')}</nav><section id="currency-summary" class="currency-summary card" aria-label="Aktuelle Währungsübersicht">${currencySummaryHtml(m,c)}</section><details class="currency-details currency-pair-comparison card" data-currency-detail="${attr(m.id+':pair')}"${currencyDetailOpen(m.id+':pair')}><summary><span class="currency-details-copy"><strong>Paarvergleich</strong><span>2Y- und Realzins-Differential berechnen</span></span><span class="currency-details-action"><span class="when-closed">Rechner öffnen</span><span class="when-open">Rechner schliessen</span></span></summary><div class="currency-details-body"><p class="currency-section-note">Schnellvergleich deiner Währungsdaten. Die vollständige Bewertung bleibt in der FX Paar-Makro-Checkliste.</p><div class="form-grid">${field('fields.compareBase','Base Currency','select','',C,'','',get(m,'fields.compareBase')||'USD')}${field('fields.compareQuote','Quote Currency','select','',C,'','',get(m,'fields.compareQuote')||'JPY')}</div><div id="macro-spread">${spreadHtml(m)}</div></div></details><div class="panel-grid currency-work-layout"><div class="list-stack">${currencyInputSections(m,c,d)}</div>${currencySidebarHtml(m,c)}</div>`}
 function changeHorizonChoice(value){
   const h=String(value??'').trim();
   return h==='12M'||h==='3M'?h:'custom';
@@ -1845,11 +1852,18 @@ function repriceQuality(a,b,context={}){
   }
   return qualityReport(issues,warnings,indications,critical);
 }
+// Retain sub-tenth precision for pair calculations while the field shows one decimal.
+function importedRepricing(d){
+ return d.pricingChangeSource==='RateProbability'&&Number.isFinite(d.pricingChangeRaw)&&
+  qualityPresent(d.pricingChange)&&Number(d.pricingChangeRaw.toFixed(1))===Number(d.pricingChange)
+  ?d.pricingChangeRaw:d.pricingChange;
+}
+window.FXImportedRepricing=importedRepricing;
 function relativeRepricingResult(a,b,p={},context={}){
   const quality=repriceQuality(a,b,context),issues=[...quality.issues];
   const base=context.base||'Base',quote=context.quote||'Quote';
-  const baseInput=qualityNumber(a.pricingChange,base,'numerische Erwartungsänderung (bp)');
-  const quoteInput=qualityNumber(b.pricingChange,quote,'numerische Erwartungsänderung (bp)');
+  const baseInput=qualityNumber(importedRepricing(a),base,'numerische Erwartungsänderung (bp)');
+  const quoteInput=qualityNumber(importedRepricing(b),quote,'numerische Erwartungsänderung (bp)');
   for(const [currency,d,input] of [[base,a,baseInput],[quote,b,quoteInput]]){
     if(input.issue)issues.push(input.issue);
     const unit=d.pricingChangeUnit===undefined||d.pricingChangeUnit===null?'bp':String(d.pricingChangeUnit).trim();
@@ -2078,7 +2092,7 @@ function handleBound(el){const doc=current(),key=el.dataset.bind;if(!key)return;
 if(key.startsWith('currencies.'))captureExistingPairReviews(doc);
 if(key.endsWith('.pricingChange')&&key.startsWith('currencies.')){
  const d=currencyData(doc,key.split('.')[1]);
- if(d.pricingChangePreviousMeeting&&d.pricingChangePreviousMeeting!==d.pricingChangeMeeting&&String(d.pricingChange)!==value){
+ if(d.pricingChangePreviousMeeting&&String(d.pricingChange)!==value){
   clearImportedWeek(d);
   el.closest?.('.field')?.querySelector('label [title]')?.remove();
  }

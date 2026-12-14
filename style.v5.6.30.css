@@ -1,6 +1,6 @@
-@import url('./style.base.v5.6.29.css');
+@import url('./style.base.v5.6.30.css');
 
-/* v5.6.29 trade overview add-on */
+/* v5.6.30 trade overview add-on */
 .trade-fundamental-addon{margin-top:22px}
 .trade-fundamental-addon>.divider{margin:22px 0}
 .trade-addon-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
@@ -94,3 +94,26 @@
 .rates-size { display:block; font-weight:600; }
 .rates-size-1 { text-decoration:underline dotted; }
 .rates-size-2 { font-weight:800; color:var(--text); }
+
+/* Only the import preview needs space for the nine comparison columns. */
+.modal-host:has(.rates-dialog){grid-template-columns:minmax(0,1fr)}
+.modal-card.rates-dialog{width:min(1360px,100%);min-width:0;box-sizing:border-box}
+.rates-preview{overflow-x:auto;margin-top:16px;font-variant-numeric:tabular-nums}
+.rates-preview table{width:100%;border-collapse:collapse;table-layout:auto;font-size:13px}
+.rates-preview :is(th,td){padding:12px 9px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);white-space:nowrap}
+.rates-preview th{font-size:12px;color:var(--muted)}
+.rates-preview small{display:block;color:var(--muted);font-size:12px;margin-top:3px;line-height:1.45}
+.rates-preview td:nth-child(6) small,.rates-preview td:last-child small,.rates-preview td[colspan]{white-space:normal;min-width:9ch;max-width:24ch}
+.rates-preview td[colspan]{max-width:none}
+.rates-preview td:last-child small{display:inline-block;vertical-align:top}
+.rates-preview td:last-child strong{display:block}
+.rates-preview [title]{cursor:help}
+@media(max-width:1100px){
+ .modal-card.rates-dialog{padding:16px}
+ .rates-preview :is(table,tbody){display:block}
+ .rates-preview thead{display:none}
+ .rates-preview tr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+ .rates-preview td{border:0;padding:0;white-space:normal}
+ .rates-preview td:first-child,.rates-preview td[colspan]{grid-column:1/-1}
+ .rates-preview td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
+}

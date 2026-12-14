@@ -23,7 +23,7 @@ function runtime() {
   const document = {
     querySelector: element, querySelectorAll: selector => selector==='details[data-currency-detail]'?detailNodes:[],
     addEventListener(type, callback) { listeners.set(type, callback); },
-    dispatchEvent(){}, documentElement: { dataset:{ratesAddon:'json-2'}, style: { setProperty() {} } }
+    dispatchEvent(){}, documentElement: { dataset:{ratesAddon:'json-2-midpoint'}, style: { setProperty() {} } }
   };
   const storage = { records: new Map(), meta: new Map(), assets: new Map() };
   const db = { transaction(name) {
@@ -85,7 +85,7 @@ function runtime() {
  app.state.records=[m];app.state.id=m.id;
  const today=app.localDate();
  m.currencies.GBP={real:'1.2',realHistoryDay:'2020-11-19',realTenor:'Policy minus Core CPI'};
- const banks={}, fields={fed:'last_effr',ecb:'deposit_facility',boe:'bank_rate',boj:'call_rate_target',boc:'overnight_rate_target',rba:'cash_rate_target',rbnz:'ocr',snb:'policy_rate'};
+ const banks={}, fields={fed:'midpoint',ecb:'deposit_facility',boe:'bank_rate',boj:'call_rate_target',boc:'overnight_rate_target',rba:'cash_rate_target',rbnz:'ocr',snb:'policy_rate'};
  const codes=['USD','EUR','GBP','JPY','CAD','AUD','NZD','CHF'];
  for(const [i,[bank,field]] of Object.entries(fields).entries()){
   banks[bank]={rundate:'2020-11-23',rates:{[field]:i/2},assumed_move_bps:25,meetings:[
@@ -108,16 +108,32 @@ function runtime() {
   app.listeners.get('tradingdesk-rates-result')({detail:JSON.stringify(payload)});
   return app.element('#modal').innerHTML;
  }
+ banks.fed.rates={midpoint:4.125,last_effr:4.14,target_band_lower:4,target_band_upper:4.25};
+ for(const meeting of banks.fed.meetings)meeting.implied_rate+=4.125;
  const initial=await load();
+ const legacy=clone(initial);
+ delete legacy.rows[0].rateField;
+ assert.match(preview(legacy),/Fed-Midpoint fehlt/);
+ banks.fed.rates.midpoint=4.14;
+ assert.match(preview(await load()),/passt nicht zum Zielband/);
+ delete banks.fed.rates.midpoint;
+ assert.match(preview(await load()),/7 von 8/);
+ banks.fed.rates.midpoint=4.125;
+ assert.match(preview(initial),/rates-dialog.*4.125 %.*Fed-Midpoint/);
+
  assert.match(preview(initial),/8 von 8/);
  assert.equal(m.currencies.USD,undefined);
  await app.saveRatesPreview(m);
  for(const [i,c] of codes.entries()){
   const d=m.currencies[c];
   assert.deepEqual([d.bankRate,d.pricingNext,d.pricing3m,d.pricing12m,d.probHike,d.probHold,d.probCut],
-   [String(i/2),'-10','0','-20','0','60','40']);
+   [String(i===0?4.125:i/2),'-10','0','-20','0','60','40']);
  }
  assert.equal(m.carry.values.GBPNZD,0);assert.equal(m.carry.values.USDCAD,-50);
+ assert.equal(app.state.settings.pricingImports.USD['2020-11-23'].rate,4.125);
+ assert.equal(app.expectedPolicyDifferentialResult(m.currencies.USD,m.currencies.EUR,'12M','USD','EUR').value,362.5);
+ const raw={pricingChange:'1',pricingChangeRaw:1.041,pricingChangeSource:'RateProbability'};
+ assert.ok(Math.abs(app.relativeRepricingResult(raw,{...raw,pricingChangeRaw:0.959}).value-0.082)<1e-10);
  const previous=clone(app.state.settings.pricingImports.GBP['2020-11-23']);
  for(const bank of Object.values(banks))bank.rundate='2020-11-27';
  preview(await load());await app.saveRatesPreview(m);
@@ -183,7 +199,7 @@ function runtime() {
   assert.equal(currency.pricingChangePreviousMeeting,'2027-10-27');
   assert.equal(point.previousMeeting,'2027-10-27');
   assert.equal(point.meeting,'2027-12-08');
-  assert.equal(point.bp,-9.4);
+  assert.ok(Math.abs(point.bp+9.4)<1e-10);
   assert.deepEqual([currency.pricing3m,currency.pricing12m,currency.probCut],['-10','45.1','40']);
   assert.match(app.currencyField(code,'pricingChange','Vergleich'),/title="Ersatzwert.*27.10.2027 statt 08.12.2027/);
   assert.match(app.pricingImportTable({date:'2026-12-14'},code),/title="Ersatzwert/);
