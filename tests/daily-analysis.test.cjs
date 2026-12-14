@@ -112,6 +112,16 @@ function runtime() {
  }
  const shorter={path:{[last]:4.545,'2027-03-01':4.8}};
  assert.equal(compare({[week]:shorter}).delta,-9.4);
+ assert.equal(compare({[week]:{path:{[last]:4.67}}},4.575).delta,-9.5);
+ assert.equal(compare({[week]:{path:{[last]:4.68}}},4.575).delta,-10.5);
+ // A binary floating-point subtraction would give -9.549999999999947.
+ const half=compare({[week]:{path:{[date]:4.6705}}},4.575);
+ assert.equal(half.rawDelta,-9.55);
+ assert.equal(half.delta,-9.6);
+ assert.equal(compare({[week]:{path:{[date]:4.575}}},4.6705).delta,9.6);
+ assert.equal(compare({[week]:{path:{[date]:4.5755}}},4.575).delta,-0.1);
+ assert.equal(compare({[week]:{path:{[date]:4.57549999}}},4.575).delta,0);
+ assert.equal(compare({[week]:{path:{[last]:4,[date]:null}}}),null);
  assert.equal(compare({[week]:shorter,'2026-12-04':{path:{[date]:4.4}}}).delta,5.1);
  assert.equal(compare({[week]:{path:{[date]:0,[last]:4}}},0).delta,0);
  assert.equal(compare({[week]:{path:{[last]:0}}},-0.012).delta,-1.2);
@@ -227,7 +237,7 @@ function runtime() {
  app=runtime();m=app.defaultRecord('macro');app.state.records=[m];app.state.id=m.id;
  for(const bank of Object.values(banks)){
   bank.rundate='2026-12-07';
-  const rate=Object.values(bank.rates)[0];
+  const rate=bank.rates.midpoint??Object.values(bank.rates)[0];
   bank.meetings=[
    {date:'2027-01-06',chg_bps:-10,prob_pct:40,prob_is_cut:true,implied_rate:rate-0.10},
    {date:'2027-10-27',chg_bps:54.5,implied_rate:rate+0.545}];
@@ -236,15 +246,22 @@ function runtime() {
  await app.saveRatesPreview(m);
  for(const bank of Object.values(banks)){
   bank.rundate='2026-12-14';
-  bank.meetings.push({date:'2027-12-08',chg_bps:45.1,implied_rate:Object.values(bank.rates)[0]+0.451});
+  bank.meetings.push({date:'2027-12-08',chg_bps:45.1,implied_rate:(bank.rates.midpoint??Object.values(bank.rates)[0])+0.451});
  }
+ const inconsistent=await load();
+ inconsistent.rows[0].implied['2027-12-08']+=0.015;
+ assert.match(preview(inconsistent),/Zinspfad und ausgewiesenes Pricing weichen ab/);
  const weeklyPreview=preview(await load());
+ assert.doesNotMatch(weeklyPreview,/Zinspfad und ausgewiesenes Pricing weichen ab/);
+ assert.equal((weeklyPreview.match(/\+45.1 − \(\+54.5\) bp/g)||[]).length,8);
+ assert.equal((weeklyPreview.match(/Lokal vom 07.12.2026 \+54.5 bp/g)||[]).length,16);
  assert.equal((weeklyPreview.match(/title="Ersatzwert für die Vorwoche/g)||[]).length,8);
  await app.saveRatesPreview(m);
  const history=app.pricingImportsFrom(clone(app.state.settings.pricingImports));
  for(const code of codes){
   const currency=m.currencies[code],point=history[code]['2026-12-14'].selected;
   assert.equal(currency.pricingChange,'-9.4');
+  assert.match(app.currencyField(code,'pricingChange','Vergleich'),/Aktuell \+45.1 bp.*Lokal vom 07.12.2026 \+54.5 bp/);
   assert.equal(app.deskQuality(m,'2026-12-14',[],null).currencies.find(r=>r.code===code).weekly.fallback,true);
   assert.equal(currency.pricingChangePreviousMeeting,'2027-10-27');
   assert.equal(point.previousMeeting,'2027-10-27');
@@ -255,7 +272,7 @@ function runtime() {
   assert.match(app.pricingImportTable({date:'2026-12-14'},code),/title="Ersatzwert/);
  }
  delete app.state.settings.pricingImports.USD['2026-12-07'];
- preview(await load());await app.saveRatesPreview(m);
+ assert.match(preview(await load()),/Kein passender lokaler Vorwochenwert/);await app.saveRatesPreview(m);
  assert.equal(m.currencies.USD.pricingChange,'');
  assert.equal(m.currencies.USD.pricingChangePreviousMeeting,undefined);
  assert.doesNotMatch(app.currencyField('USD','pricingChange','Vergleich'),/Ersatzwert/);
