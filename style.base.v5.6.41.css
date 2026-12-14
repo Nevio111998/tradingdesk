@@ -243,3 +243,10 @@
 .factor-conflict>div{margin-top:5px}
 .factor-pending{margin:10px 0}
 .factor-conflict>strong,.pair-screen-table small.factor-flag{color:var(--amber)}
+
+.thesis-brief{margin:4px 0 16px;font-size:13px;overflow-wrap:anywhere}
+.thesis-brief .pill{margin-right:6px}
+.thesis-review{margin-bottom:12px;overflow-wrap:anywhere}
+.thesis-review h3{margin:0 0 10px}
+.thesis-review li+li{margin-top:6px}
+.thesis-review p:last-child{margin-bottom:0}

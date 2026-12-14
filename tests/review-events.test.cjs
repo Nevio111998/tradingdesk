@@ -40,7 +40,7 @@ function runtime() {
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={pairScreenSummary,pairFactorGroups,tradeFactorSummary,analysisComparison,analysisReference,renderMacroOverview,applyMacro,tradeMarketContext,chooseComparison,comparisonBody,pairScreenTable,pairRatesMatrixHtml,pairScreenRates,spreadHtml,state,D,pairNeedsReview,pairBasis,rememberPairBasis,captureExistingPairReviews,handlePairCheck,relevantPairEvents,selectedPairEvent,pairEventPicker,pairScreenData,tradeEventChanges,tradeCatalystSummary,tradeEventSyncNotice,tradeEventSyncModal,syncTradeEvents,rekeyCopiedEvents,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={tradeFocus,captureRatesEntry,thesisCheck,thesisCheckHtml,pairScreenSummary,pairFactorGroups,tradeFactorSummary,analysisComparison,analysisReference,renderMacroOverview,applyMacro,tradeMarketContext,chooseComparison,comparisonBody,pairScreenTable,pairRatesMatrixHtml,pairScreenRates,spreadHtml,state,D,pairNeedsReview,pairBasis,rememberPairBasis,captureExistingPairReviews,handlePairCheck,relevantPairEvents,selectedPairEvent,pairEventPicker,pairScreenData,tradeEventChanges,tradeCatalystSummary,tradeEventSyncNotice,tradeEventSyncModal,syncTradeEvents,rekeyCopiedEvents,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
   const addon=read('app.v'+JSON.parse(read('build-info.json')).version+'.js');
   vm.runInContext(addon.split('  const observer=new MutationObserver')[0]+'window.test.addonHtml=addonHtml;})();',context);
@@ -186,6 +186,57 @@ select(m);
   sample.currencies.USD.yield2=value;
   assert.doesNotMatch(rt.pairRatesMatrixHtml(sample,p),/Gegenläufige Zinsbewegungen/);
  }
+}
+{
+ const analysis=rt.defaultRecord('macro');
+ analysis.date='2020-05-15';
+ analysis.fields.riskRegime='Risk-Off';
+ const p=analysis.pairs.find(p=>p.pair==='EURUSD');
+ Object.assign(p,{edge:'Base stärker',rates:'Bestätigt Long',driver:'Ja',direction:'Long Bias',thesis:'Original <USD>',invalidation:'Ursprüngliche Grenze'});
+ const t=rt.pairTradeRecord(analysis,p);
+ t.fields.riskRegime='Risk-On';
+ rt.state.records=[analysis,t];
+ rt.captureRatesEntry(t);
+ rt.analytics.capture(t,'Idee','Offen','2020-05-14T10:00:00Z');
+ t.status='Offen';
+ const frozen=JSON.stringify([t.ratesEntry,t.analyticsEntry]);
+ t.fields.fundamentalInvalidation='Nachträglich verändert';
+ t.macroSnapshot.pairs.find(x=>x.pair===p.pair).thesis='Nachträglich verändert';
+ const initial=rt.thesisCheck(t,analysis);
+ assert.equal(initial.alerts.length,0);
+ assert.match(initial.notes[0],/Risk-On → Risk-Off/);
+ Object.assign(p,{direction:'Short Bias',edge:'Quote stärker',rates:'Bestätigt Short',driver:'Ja'});
+ const review=rt.thesisCheck(t,analysis);
+ assert.equal(review.alerts.length,3);
+ assert(review.missing.includes('Market Driver'));
+ assert.match(rt.thesisCheckHtml(t,analysis,true),/These prüfen.*Bias gedreht/);
+ const view=rt.tradeFocus(t);
+ assert.match(view,/Original &lt;USD&gt;/);
+ assert.match(view,/Ursprüngliche Grenze/);
+ assert.doesNotMatch(view,/Nachträglich verändert/);
+ assert.match(view,/EdgeFinder · Bestätigt → Widerspricht/);
+ p.rates='Widerspricht';
+ assert(rt.thesisCheck(t,analysis).missing.includes('Rates'));
+ p.reviewBasis='old';
+ assert.equal(rt.thesisCheck(t,analysis).alerts.length,0);
+ delete p.reviewBasis;
+ const short=clone(t);
+ short.direction=short.analyticsEntry.direction=short.ratesEntry.direction='Short';
+ p.rates='Bestätigt Short';
+ assert.equal(rt.thesisCheck(short,analysis).alerts.length,0);
+ p.driver='Nein';
+ assert.match(rt.thesisCheckHtml(short,analysis),/Market Driver passt nicht/);
+ p.edge='Gemischt';
+ assert.match(rt.thesisCheckHtml(short,analysis),/Bestätigt → Neutral/);
+ assert.match(rt.thesisCheckHtml({...t,direction:'Short'},analysis),/Kein passender/);
+ assert.match(rt.thesisCheckHtml({...t,analyticsEntry:null},analysis),/Kein passender/);
+ assert.equal(rt.thesisCheckHtml({...t,status:'Geschlossen'},analysis),'');
+ assert.match(rt.thesisCheckHtml(t,null),/Noch keine neuere Analyse/);
+ assert.match(rt.thesisCheckHtml(t,{...analysis,date:'2020-05-14',updatedAt:'2020-05-14T09:00:00Z'}),/Noch keine neuere Analyse/);
+ assert.match(rt.thesisCheckHtml(t,{...analysis,date:'2020-05-14',updatedAt:'2020-05-14T11:00:00Z'}),/These prüfen/);
+ assert.match(rt.thesisCheckHtml(t,{...analysis,pairs:[]}),/Paarbewertung/);
+ assert.equal(JSON.stringify([t.ratesEntry,t.analyticsEntry]),frozen);
+ select(m);
 }
 // Render rates with missing metadata and retain real calculation blockers.
 for(const code of ['EUR','USD','CHF'])m.currencies[code]={bankRate:'3',pricing3m:'10',pricing12m:'20',pricingChange:'5',pricingChangeHorizon:'12M',yield2:'2',yield2Prev:'1.9',yield2Prev2:'1.8',real:'1'};
