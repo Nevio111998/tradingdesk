@@ -88,6 +88,17 @@ function runtime() {
  assert.equal(partial.carry.tone,'warn');assert.equal(partial.carryCount,55);
  m.date=app.localDate();app.state.records=[m];
  const html=app.renderHome();
+ assert.match(html,/Aktuelle Wochenanalyse öffnen/);
+ assert.doesNotMatch(html,/>Wochenanalyse<|>Nächste Termine<|Letzte Analyse ·/);
+ app.state.records=[];
+ assert.match(app.renderHome(),/Morgenanalyse starten/);
+ const today=new Date(m.date+'T12:00:00Z');
+ if(today.getUTCDay()){
+  today.setUTCDate(today.getUTCDate()-today.getUTCDay());
+  app.state.records=[m,{...m,id:'sunday',date:today.toISOString().slice(0,10)}];
+  assert.ok(app.renderHome().includes('data-open="'+m.id+'">Letzte Analyse ·'));
+ }
+ app.state.records=[m];
  assert.match(html,/Datenqualität/);assert.match(html,/data-quality="real" data-code="USD"/);
  assert.match(html,/55\/56/);
  await app.dispatch('quality-open',{dataset:{quality:'tone',code:'USD'}});

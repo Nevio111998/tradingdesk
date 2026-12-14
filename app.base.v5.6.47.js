@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.46';
+const BUILD_VERSION='5.6.47';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -429,6 +429,41 @@ function eventTargets(m,trades){
  }
  return targets;
 }
+function homeSelection(m,trades){
+ const linked=new Set(trades.map(t=>t.pair));
+ const watch=(m?.pairs||[]).filter(p=>p&&(['Kandidat','Watchlist','Bereit für Trade-Idee'].includes(p.status)||linked.has(p.pair)||(p.status==='Ungeprüft'&&['Kandidat','Watchlist','Bereit für Trade-Idee'].includes(p.lastPairReview?.status||p.previousReview?.status))));
+ const pairs=[...new Set([...linked,...watch.map(p=>p.pair)])].filter(Boolean);
+ return {watch,pairs};
+}
+function calendarKey(currency,title,timing){
+ const normalize=value=>String(value||'').trim().replace(/\s+/g,' ').toUpperCase();
+ return JSON.stringify([normalize(currency)||'GLOBAL',normalize(title),timing.start,timing.dayOnly]);
+}
+function moreEvents(m,pairs,clock,risks){
+ const seen=new Set(risks.filter(x=>x.timing.near).map(x=>calendarKey(x.currency,x.title,x.timing)));
+ const calendar=(m?.events||[]).filter(Boolean);
+ for(const [currency,data] of Object.entries(m?.currencies||{})){
+  const at=data?.nextMeetingDate;
+  if(!D.CURRENCIES[currency]||!validYieldDate(at))continue;
+  if(!calendar.some(e=>String(e.currency).trim().toUpperCase()===currency&&qualityDate(e.at)?.day===qualityDate(at).day&&importantRateDecision(e.title)))
+   calendar.push({currency,at,title:D.CURRENCIES[currency].bank+' · Zinsentscheid'});
+ }
+ const extra=[];
+ for(const e of calendar){
+  const timing=qualityDate(e.at);
+  if(!timing||timing.end<clock)continue;
+  if(pairs.length&&!pairs.some(pair=>eventCurrenciesMatch(e,pair.slice(0,3),pair.slice(3))))continue;
+  const title=String(e.title|| (e.impact==='High'?'High-Impact-Termin':'Termin')).trim();
+  const key=calendarKey(e.currency,title,timing);
+  if(seen.has(key))continue;
+  seen.add(key);
+  const stamp=timing.dayOnly?dateFmt(e.at):dateTimeFmt(e.at);
+  extra.push({start:timing.start,text:[e.currency||'Global',title,stamp].join(' · ')});
+ }
+ if(!extra.length)return '';
+ return '<details class="more-events"><summary>Weitere Termine ('+extra.length+')</summary><ul>'+
+  extra.sort((a,b)=>a.start-b.start).map(e=>'<li>'+esc(e.text)+'</li>').join('')+'</ul></details>';
+}
 function calendarRisks(m,targets,clock){
  const groups=new Map();
  const common=(m?.events||[]).filter(Boolean);
@@ -474,7 +509,7 @@ function calendarRisks(m,targets,clock){
    const timing=eventTiming(e.at,clock);
    if(!timing)continue;
    const currency=normalized(e.currency)||'GLOBAL',title=String(e.title||'High-Impact-Termin').trim();
-   const key=JSON.stringify([currency,normalized(title),timing.start,timing.dayOnly]);
+   const key=calendarKey(currency,title,timing);
    if(!groups.has(key))groups.set(key,{currency,title,timing,targets:new Set()});
    groups.get(key).targets.add(target);
   }
@@ -501,19 +536,20 @@ function eventRiskRow(group,home){
  return `<li class="event-risk-row"><div><span class="event-clock event-${timing.band}">${esc(timing.label.trim())}</span> <strong>${esc(currency+' · '+title)}</strong> · ${esc(stamp)}</div>
  ${exposure.length?'<strong>'+esc(exposure.join(' · '))+'</strong>':''}${links?'<div class="event-targets">'+links+'</div>':''}</li>`;
 }
-function eventRiskHtml(m,trade=null,clock=Date.now()){
+function eventRiskHtml(m,trade=null,clock=Date.now(),pairs=null){
  if(trade&&!['Idee','Watchlist','Bereit','Offen'].includes(trade.status))return '';
  const targets=trade?[{pair:trade.pair,trade}]:eventTargets(m,tradeListRecords());
- if(!targets.length||trade&&!trade.pair)return '';
+ if(trade&&!trade.pair)return '';
  const all=calendarRisks(m,targets,clock);
  const future=all.filter(x=>x.timing.band!=='past');
  const rows=trade?future.slice(0,3):future.filter(x=>x.timing.near);
  const past=all.filter(x=>x.timing.band==='past').reverse();
- if(!rows.length&&!past.length&&!trade)return '';
+ const extra=trade?'':moreEvents(m,pairs??homeSelection(m,tradeListRecords()).pairs,clock,all);
+ if(!rows.length&&!past.length&&!trade&&!extra)return '';
  const list=items=>'<ul>'+items.map(x=>eventRiskRow(x,!trade)).join('')+'</ul>';
  return '<section class="card card-pad event-risk"><h3>Event-Risiko'+(trade?' · '+esc(trade.pair):'')+'</h3>'+
   (rows.length?'<h4>'+(trade?'Nächste High-Impact-Termine':'Nächste 48 Stunden')+'</h4>'+list(rows):trade?'<p>Keine weiteren passenden High-Impact-Termine gespeichert.</p>':'')+
-  (past.length?'<h4>Heute · vergangene Termine</h4>'+list(past):'')+
+  (past.length?'<h4>Heute · vergangene Termine</h4>'+list(past):'')+extra+
   '<p class="text-small">Gespeicherte Termine in lokaler Zeit. Die Farben zeigen die Zeit bis zum Termin · bis 6, 24 oder 48 Stunden.</p></section>';
 }
 function refreshEventRisk(){
@@ -521,29 +557,24 @@ function refreshEventRisk(){
  if(!host)return;
  const t=state.route==='trade'?current():null;
  const html=eventRiskHtml(latestAnalysis(),t);
- if(html!==host.innerHTML)host.innerHTML=html;
+ const expanded=host.querySelector('.more-events')?.open;
+ if(html!==host.innerHTML){
+  host.innerHTML=html;
+  const details=host.querySelector('.more-events');
+  if(expanded&&details)details.open=true;
+ }
 }
 function renderHome(){
  const m=latestAnalysis(),trades=tradeListRecords(),open=trades.filter(t=>t.status==='Offen');
  const card=(title,body)=>panel('<div class="card-pad">'+sectionHeader(title)+body+'</div>');
  const rows=items=>items.map(recordRow).join('');
- const linked=new Set(trades.map(t=>t.pair));
- const watch=(m?.pairs||[]).filter(p=>p&&(['Kandidat','Watchlist','Bereit für Trade-Idee'].includes(p.status)||linked.has(p.pair)||(p.status==='Ungeprüft'&&['Kandidat','Watchlist','Bereit für Trade-Idee'].includes(p.lastPairReview?.status||p.previousReview?.status))));
+ const {watch,pairs}=homeSelection(m,trades);
  const reviews=watch.map(p=>({p,changes:reviewChanges(m,p)})).filter(x=>x.changes.length);
- const pairs=[...new Set([...linked,...watch.map(p=>p.pair)])].filter(Boolean);
- const calendar=[...(m?.events||[])];
- for(const [code,data] of Object.entries(m?.currencies||{})){
-  if(!D.CURRENCIES[code]||!qualityDate(data?.nextMeetingDate))continue;
-  const title=D.CURRENCIES[code].bank+' · Zinsentscheid';
-  const alreadyListed=calendar.some(e=>e?.currency===code&&String(e.at).slice(0,10)===data.nextMeetingDate&&/zins|sitzung|meeting|rate decision/i.test(e.title||''));
-  if(!alreadyListed)calendar.push({at:data.nextMeetingDate,currency:code,title});
- }
- const events=calendar.filter(e=>e&&qualityDate(e.at)?.end>=Date.now()&&(!pairs.length||pairs.some(pair=>eventCurrenciesMatch(e,pair.slice(0,3),pair.slice(3))))).sort((a,b)=>qualityDate(a.at).start-qualityDate(b.at).start);
- const actions=m?btn('week-open','Aktuelle Wochenanalyse öffnen','primary')+btn('desk-pairs','Paar-Screener öffnen'):'';
- return pageHead('Workspace','Heute',dateFmt(localDate()),actions)+dataQualityPanel(m,pairs)+'<div id="event-risk">'+eventRiskHtml(m)+'</div>'+(m?analysisComparison(m,watch,true):'')+renderTradeBalance()+'<div class="panel-grid"><div class="list-stack">'+
+ const week=currentWeekAnalysis();
+ const latestLink=m&&week?.id!==m.id?'<button class="button button-ghost" data-open="'+attr(m.id)+'">Letzte Analyse · '+dateFmt(m.date)+'</button>':'';
+ const actions=m?btn('week-open','Aktuelle Wochenanalyse öffnen','primary','title="'+attr(week?.title||'')+'"')+btn('desk-pairs','Paar-Screener öffnen')+latestLink:btn('new-macro','Morgenanalyse starten','primary');
+ return pageHead('Workspace','Heute',dateFmt(localDate()),actions)+dataQualityPanel(m,pairs)+'<div id="event-risk">'+eventRiskHtml(m,null,Date.now(),pairs)+'</div>'+(m?analysisComparison(m,watch,true):'')+renderTradeBalance()+'<div class="panel-grid"><div class="list-stack">'+
  card('Erneut prüfen',reviews.map(({p,changes})=>btn('desk-pair',esc(p.pair)+' · '+esc(changes[0])+(changes.length>1?' · Weitere Änderungen':''),'outline',`data-pair-id="${attr(p.id)}"`)).join(' ')||'<p>Keine erfasste Änderung bei deinen beobachteten Paaren.</p>')+
- card('Wochenanalyse',m?recordRow(m):btn('new-macro','Morgenanalyse starten','primary'))+
- card('Nächste Termine',events.length?'<ul>'+events.map(e=>'<li>'+esc(e.currency||'Global')+' · '+esc(e.title||'Termin')+' · '+esc(qualityDate(e.at).dayOnly?dateFmt(e.at):dateTimeFmt(e.at))+'</li>').join('')+'</ul>':'<p>Keine anstehenden Termine für die aktuelle Auswahl erfasst.</p>')+
  '</div><div class="list-stack">'+card('Offene Trades',(window.FXAnalytics?.homeRisk?.(open,state.settings.accountCurrency)||'')+(open.map(t=>recordRow(t)+thesisCheckHtml(t,m,true)).join('')||'<p>Keine offenen Positionen.</p>'))+
  card('Aktive Ideen',rows(trades.filter(t=>t.status!=='Offen').slice(0,5))||'<p>Keine aktiven Ideen.</p>')+'</div></div>';
 }
@@ -1264,11 +1295,6 @@ function changeHorizonFields(c,d){
   const key='currencies.'+c+'.';
   return field(key+'pricingChangeHorizonChoice','Horizont der Erwartungsänderung','select','',['12M','3M','Benutzerdefiniert'],'Standard: 12M. Für andere Horizonte ausdrücklich umstellen.','',mode==='custom'?'Benutzerdefiniert':mode)
     +(mode==='custom'?field(key+'pricingChangeCustomHorizon','Benutzerdefinierter Horizont','text','z. B. 6M oder nächster konkreter Sitzungstermin',null,'Zeitraum eindeutig angeben; ein leerer Horizont verhindert den automatischen Vergleich.','',custom):'');
-}
-function currencyUnitField(c,key,label,expectedUnit){
-  const d=currencyData(state.record||current(),c);
-  const value=d[key]===undefined||d[key]===null?expectedUnit:d[key];
-  return field('currencies.'+c+'.'+key,label,'select','',[expectedUnit,'Unklar / abweichend'],'Standard: '+expectedUnit+'. Andere Quellen-Einheiten vor der Eingabe umrechnen. Diese Auswahl ändert keine gespeicherte Zahl.','',value);
 }
 function currencyField(c,key,label,type='text',placeholder='',choices=null,hint='',span='',extra=''){
   const doc=state.record||current();
@@ -2093,9 +2119,7 @@ return pairDetailHtml(mId,id,'check-'+g.id,g.number+' · '+g.title,body,`${done}
 
 function pairSpreadHtml(m,p){const pair=String(p.pair||'').toUpperCase().replace('/',''),base=pair.slice(0,3),quote=pair.slice(3,6),valid=/^[A-Z]{6}$/.test(pair)&&C.includes(base)&&C.includes(quote)&&base!==quote;if(!valid)return '<div class="alert warn mt-16"><strong>Gültiges FX-Paar fehlt.</strong> Beispiel: USDJPY oder EURUSD.</div>';const a=currencyView(m,base),b=currencyView(m,quote),n0=num(a.yield2),m0=num(b.yield2),n1=num(a.yield2Prev),m1=num(b.yield2Prev),n2=num(a.yield2Prev2),m2=num(b.yield2Prev2);const s0=n0!==null&&m0!==null?(n0-m0)*100:null,s1=n1!==null&&m1!==null?(n1-m1)*100:null,s2=n2!==null&&m2!==null?(n2-m2)*100:null,d1=s0!==null&&s1!==null?s0-s1:null,d2=s0!==null&&s2!==null?s0-s2:null;return `<div class="metric-result triple mt-16"><div class="review-cell"><div class="label">${base} – ${quote} · 2Y jetzt</div><div class="value numeric-value">${s0===null?'Daten fehlen':signed(s0,1)+' bp'}</div></div><div class="review-cell"><div class="label">2Y-Spread vs. vor 1 Woche</div><div class="value numeric-value">${d1===null?'Daten fehlen':signed(d1,1)+' bp'}</div></div><div class="review-cell"><div class="label">2Y-Spread vs. vor 2 Wochen</div><div class="value numeric-value">${d2===null?'Daten fehlen':signed(d2,1)+' bp'}</div></div></div>`}
 function directionLabel(v,mode='support'){if(v===null||v===undefined)return ['Daten fehlen','neutral'];if(Math.abs(v)<0.05)return ['Neutral','neutral'];if(mode==='tightening')return v>0?['Mehr Straffung Base','good']:['Mehr Straffung Quote','bad'];if(mode==='level')return v>0?['Höheres Niveau Base','good']:['Höheres Niveau Quote','bad'];return v>0?['Für Base','good']:['Für Quote','bad'];}
-function supportLabel(v){return directionLabel(v,'support')}
 function methodGroup(x){x=String(x||'').toLowerCase();if(!x)return '';if(x.includes('meeting'))return 'meeting';if(x.includes('ois'))return 'ois';if(x.includes('future'))return 'futures';if(x.includes('broker'))return 'broker';if(x.includes('analyst'))return 'analyst';if(x.includes('edgefinder'))return 'edgefinder';return x.trim();}
-function refGroup(x){x=String(x||'').toLowerCase();if(!x)return '';if(x.includes('effective'))return 'effective-market-rate';if(x.includes('forward')||x.includes('proxy'))return 'forward-proxy';if(x.includes('obergrenze')||x.includes('mittelpunkt')||x.includes('policy')||x.includes('deposit')||x.includes('main refinancing')||x.includes('cash')||x.includes('ocr')||x.includes('bank rate'))return 'official-policy-reference';return 'other';}
 
 function qualityPresent(v){return v!==null&&v!==undefined&&String(v).trim()!=='';}
 function qualityNumber(v,currency,label){
@@ -2259,14 +2283,8 @@ function realYieldQuality(a,b,base='Base',quote='Quote'){
   if(ak.kind==='ex-ante'&&bk.kind==='ex-ante')warnings.push('Real Yield: Ex-ante-Realzinsen sind nicht der EdgeFinder-Proxy Leitzins − CPI YoY.');
   return qualityReport(issues,warnings,[],[]);
 }
-function ratesMissingRow(a,b,base,quote,field,label,unit='bp'){
-  const issues=[qualityNumericIssue(a[field],base,label),qualityNumericIssue(b[field],quote,label)].filter(Boolean);
-  return issues.length?issues.join('; '):'';
-}
 
 
-function daysApart(a,b){const gap=tradingDayGap(a,b);return gap?gap.hours/24:null;}
-function qualityIssue(label,a,b,field,opts={}){return optionalMetaIssue(label,a,b,field,opts);}
 function optionalMetaIssue(label,a,b,field,opts={}){
   const context=opts.context||{};
   if(opts.date){const r=qualityDateWarning(label,a,b,field,context);return [...r.warnings,...r.critical].join(' ');}
@@ -2513,7 +2531,6 @@ window.FXRatesView=ratesView;
 
 
 
-function pairSummaryCard(m,p){const pair=String(p.pair||'').toUpperCase();return `<button class="pair-card" data-pair-tab="${attr(p.id)}"><div class="pair-card-top"><strong>${esc(pair||'Paar offen')}</strong>${badge(p.status||'Kandidat',biasTone(p.status))}</div><div class="pair-card-meta">${esc(p.direction||'Bias offen')} · ${esc(p.confidence||'Confidence offen')}</div>${pairSpreadHtml(m,p)}</button>`}
 function renderChecklists(doc,macro=false){const groups=macro?D.pairMacroGroups:D.tradeGroups;const stats=checklistStats(doc,groups);const intro=macro?'Die Makro-Säulen für deinen täglichen Snapshot.':'Die vollständige Validierung für diesen Trade. EdgeFinder ist die Basis; hier dokumentierst du das Ergebnis, vermeidest Double Counting und prüfst die Lücken.';return `<div class="flex-between wrap mb-24"><div><h2 class="no-margin">${macro?'Makro-Checkliste':'Trade-Validation-Checkliste'}</h2><p class="text-small no-margin">${esc(intro)}</p></div><div class="inline-actions">${btn('expand-all','Alle Hilfen öffnen','ghost')}${btn('collapse-all','Hilfen schliessen','ghost')}</div></div><div class="review-strip"><div class="review-cell"><div class="label">Erledigt</div><div class="value">${stats.done} / ${stats.all}</div></div><div class="review-cell"><div class="label">Nicht anwendbar</div><div class="value">${stats.na} begründet</div></div><div class="review-cell"><div class="label">Noch offen</div><div class="value">${stats.missing}</div></div></div><div class="alert"><strong>So funktioniert die Checkliste:</strong> Haken bedeutet tatsächlich geprüft. N/A ist für nicht verfügbare oder nicht anwendbare Punkte und verlangt eine Begründung. Mit „?“ öffnest du eine kurze Anleitung und die passenden Quellen. EdgeFinder-Realzins, Inflation/Rates und 2Y dürfen nicht als drei komplett unabhängige Stimmen gezählt werden.</div><div class="inline-actions mb-24">${btn('trade-overview','These & Entscheidung bearbeiten','outline')}${btn('trade-execution','Technik, Entry & Risiko bearbeiten','outline')}</div>${groups.map(g=>renderCheckGroup(doc,g)).join('')}`}
 function tradeDetail(t,key,title,body,summary=''){return pairDetailHtml('trade:'+t.id,'view',key,title,body,summary);}
 function renderCheckGroup(doc,g){
