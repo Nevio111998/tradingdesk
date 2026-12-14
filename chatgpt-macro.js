@@ -60,6 +60,7 @@ function readMacros(){return new Promise(resolve=>{
 function picked(record,code){
  const d=record?.currencies?.[code];if(!d||typeof d!=='object')return null;
  const o={};for(const name of RATE_FIELDS)o[name]=num(d[name]);
+ if(window.FXImportedRepricing)o.pricingChange=num(window.FXImportedRepricing(d));
  o.pricingChangeHorizon=pricingHorizon(d)||null;
  for(const name of RATE_TEXT_FIELDS)o[name]=String(d[name]??'').trim()||null;
  return o;
