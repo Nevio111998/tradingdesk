@@ -43,6 +43,33 @@ assert.equal(A.series([{...trade(1,10),closedAt:''}]).points.length,0);
  assert.match(A.render(dated),/10 davor/);
  assert.equal(JSON.stringify(dated),before);
 }
+{
+ assert.equal(A.winInterval({n:0,wins:0}),null);
+ const half=A.winInterval({n:10,wins:5});
+ assert(Math.abs(half.low-23.659309)<0.00001);
+ assert(Math.abs(half.high-76.340691)<0.00001);
+ assert.equal(A.winInterval({n:1,wins:0}).low,0);
+ assert.equal(A.winInterval({n:1,wins:1}).high,100);
+ assert(A.winInterval({n:100,wins:50}).low>half.low);
+ assert.deepEqual([0,1,4,5,19,20].map(A.sampleLabel),['Keine Ergebnisse','Sehr kleine Gruppe','Sehr kleine Gruppe','Kleine Gruppe','Kleine Gruppe','']);
+ const subset=[trade(1,2),trade(2,2),trade(3,-1),trade(4,0),trade(5,'')];
+ const effect=A.singleTradeEffect(subset);
+ assert.equal(effect.withoutBest,1/3);
+ assert.equal(effect.withoutWorst,4/3);
+ assert.equal(A.singleTradeEffect([trade(1,0),trade(2,null)]),null);
+ const data=[...subset,{...trade(6,10),pair:'GBPUSD'},trade(7,-10,'Offen'),trade(8,100,'Verworfen')];
+ const frozen=JSON.stringify(data);
+ const html=A.render(data,{pair:'EURUSD'});
+ assert.match(html,/Stichprobe · 4 von 5 Trades mit R · Sehr kleine Gruppe/);
+ assert.match(html,/Trefferquote · 2 von 4 gewonnen/);
+ assert.match(html,/95%-Konfidenzintervall · 15.0–85.0 %/);
+ assert.match(html,/Ohne besten Trade<\/dt><dd>\+0.33 R/);
+ assert.match(html,/Ohne schlechtesten Trade<\/dt><dd>\+1.33 R/);
+ assert.equal(JSON.stringify(data),frozen);
+ assert.match(A.render([trade(1,3),trade(2,-1)]),/Ohne den besten Trade ist der Schnitt nicht mehr positiv/);
+ assert.match(A.render([trade(1,1),trade(2,-3)]),/Ohne den schlechtesten Trade ist der Schnitt nicht mehr negativ/);
+ assert.doesNotMatch(A.render([trade(1,'')]),/95%-Konfidenzintervall|NaN|Infinity/);
+}
 const curvePanel=A.homeEquity([trade(3,3),trade(1,-2),trade(2,-1),trade(4,'')]);
 assert.match(curvePanel,/3 von 4 geschlossenen Trades/);
 assert.match(curvePanel,/Aktueller Drawdown<\/div><strong>0.00 R/);

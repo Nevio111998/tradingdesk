@@ -1,6 +1,6 @@
-@import url('./style.base.v5.6.42.css');
+@import url('./style.base.v5.6.43.css');
 
-/* v5.6.42 trade overview add-on */
+/* v5.6.43 trade overview add-on */
 .trade-fundamental-addon{margin-top:22px}
 .trade-fundamental-addon>.divider{margin:22px 0}
 .trade-addon-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
@@ -157,3 +157,17 @@
 @media(max-width:480px){.portfolio-numbers{grid-template-columns:1fr}}
 
 .rates-preview td:last-child small.week-calculation{display:block;font-variant-numeric:tabular-nums}
+
+.sample-review{margin:16px 0;font-size:14px}
+.sample-review h3{margin:0 0 16px;font-size:16px}
+.sample-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 36px;font-variant-numeric:tabular-nums}
+.sample-track{height:8px;background:var(--surface2);border-radius:8px;position:relative;margin:18px 6px 8px}
+.sample-track span{position:absolute;height:100%;background:var(--accent);opacity:.55;border-radius:8px}
+.sample-track i{position:absolute;top:50%;width:14px;height:14px;transform:translate(-50%,-50%);border:2px solid var(--surface);background:var(--accent);border-radius:50%}
+.sample-scale,.sample-review dl>div{display:flex;justify-content:space-between;gap:10px}
+.sample-scale span,.sample-review details{color:var(--muted);font-size:13px}
+.sample-review dl>div{margin:6px 0}
+.sample-review dd{margin:0;font-weight:600;white-space:nowrap}
+.sample-review summary{cursor:pointer}
+.sample-caution{color:var(--amber);font-weight:600}
+@media(max-width:720px){.sample-columns{grid-template-columns:1fr}}
