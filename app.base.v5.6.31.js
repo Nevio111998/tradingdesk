@@ -1,7 +1,7 @@
 /* FX EdgeFinder Companion — standalone, offline-data-first browser application. */
 'use strict';
 (() => {
-const BUILD_VERSION='5.6.30';
+const BUILD_VERSION='5.6.31';
 window.FX_COMPANION_VERSION=BUILD_VERSION;
 const D=FXD, C=Object.keys(D.CURRENCIES), $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={db:null,records:[],assets:new Map(),route:'home',id:null,tab:'overview',currency:'USD',macroTab:'global',filter:'all',query:'',dirty:false,revision:0,saveTimer:null,saveChain:Promise.resolve(),saving:false,record:null,expanded:new Set(),imageUrls:new Map(),settings:{minRR:2,maxRisk:1,defaultRisk:0.5,accountCurrency:'CHF'},toastTimer:null};
@@ -220,6 +220,115 @@ function renderTradeBalance(){
   stat('Offene Trades',money(floating),coverage(floating,open.length)+' · manuell gepflegt')+
   stat('Realisierte R',multiples.length?signed(sum(multiples))+' R':'–',coverage(multiples,closed.length))+'</div></section>'+(window.FXAnalytics?.homeEquity(closed)||'');
 }
+// Read-only freshness checks for the analysis shown on Home. No automatic backfill.
+function deskQuality(m,today,edgeRows,backup,activePairs=[]){
+ const weekday=day=>{
+  while([0,6].includes(new Date(day+'T12:00:00Z').getUTCDay()))day=shiftYieldDate(day,-1);
+  return day;
+ };
+ const session=weekday(today),close=weekday(shiftYieldDate(today,-1));
+ const week=shiftYieldDate(today,-7);
+ const numeric=v=>qualityPresent(v)&&['number','string'].includes(typeof v)&&Number.isFinite(Number(String(v).replace(',','.')));
+ function stamp(raw){
+  if(validYieldDate(raw))return raw;
+  if(typeof raw!=='string'||!validYieldDate(raw.slice(0,10))||!qualityDate(raw))return '';
+  return localDate(raw);
+ }
+ function check(day,limit,exists=true,problem=''){
+  if(!exists)return {tone:'bad',label:'Fehlt',day:''};
+  if(!validYieldDate(day))return {tone:'warn',label:'Ohne Datum',day:''};
+  if(day>today)return {tone:'bad',label:'Datum prüfen',day};
+  if(problem)return {tone:'warn',label:problem,day};
+  if(day<limit)return {tone:'warn',label:'Veraltet',day};
+  return {tone:'good',label:'Aktuell',day};
+ }
+ const columns=[
+  ['rates','RateProbability'],['weekly','Wochenvergleich'],['yield','2Y-Schluss'],['real','Real Yield'],['tone','Zentralbank-Ton']
+ ];
+ const currencies=C.map(code=>{
+  const d=m?.currencies?.[code]||{},day=stamp(d.bankRateAsOf);
+  const missing=[['pricingNext','Sitzung'],['pricing3m','3M'],['pricing12m','12M']].filter(([field])=>!numeric(d[field]));
+  const mixed=['pricingNext','pricing3m','pricing12m'].some(field=>stamp(d[field+'AsOf'])!==day);
+  const probs=[d.probHike,d.probHold,d.probCut];
+  const splitOk=probs.every(p=>numeric(p)&&Number(p)>=0&&Number(p)<=100)&&Math.abs(probs.reduce((s,p)=>s+Number(p),0)-100)<0.01;
+  const issue=missing.length?missing.map(x=>x[1]).join(' / ')+' fehlt':
+   mixed?'Stände prüfen':!validYieldDate(d.nextMeetingDate)||d.nextMeetingDate<today?'Sitzung prüfen':!splitOk?'Hike/Hold/Cut prüfen':'';
+  const weeklyProblem=d.pricingChangeSource==='RateProbability'&&
+   (!validYieldDate(day)||d.pricingChangeAsOf!==day||!validYieldDate(d.pricingChangeHistoricalAsOf)||
+    d.pricingChangeHistoricalAsOf>shiftYieldDate(day,-7)||d.pricingChangeHistoricalAsOf<shiftYieldDate(day,-10))?'Basis prüfen':'';
+  return {code,
+   rates:check(day,session,numeric(d.bankRate),issue),
+   weekly:{...check(stamp(d.pricingChangeAsOf),session,numeric(d.pricingChange),weeklyProblem),
+    fallback:numeric(d.pricingChange)&&validYieldDate(d.pricingChangePreviousMeeting)&&d.pricingChangePreviousMeeting<d.pricingChangeMeeting},
+   yield:check(d.yieldCloseDate,close,numeric(d.yield2)),
+   real:check(d.realHistoryDay,week,numeric(d.real)),
+   tone:check(d.toneCheckedDay,week,qualityPresent(d.tone))};
+ });
+ const carryCount=C.reduce((count,a)=>count+C.filter(b=>a!==b&&Number.isFinite(m?.carry?.values?.[a+b])).length,0);
+ const carry=check(m?.carry?.day,session,carryCount>0,carryCount<56?'Unvollständig':'');
+ const scores=new Map(edgeRows.filter(x=>FX_PAIRS.includes(x?.symbol)).map(x=>[x.symbol,x]));
+ const tracked=[...new Set(activePairs.filter(pair=>FX_PAIRS.includes(pair)))];
+ const scope=tracked.length?tracked:[...scores.keys()];
+ const edges=scope.map(pair=>{
+  const row=scores.get(pair);
+  return {pair,...check(stamp(row?.captured_at),session,numeric(row?.total_score))};
+ });
+ const edgeIssues=edges.filter(x=>x.tone!=='good');
+ const edge=check(edges.map(x=>x.day).sort()[0],session,edges.length>0,edgeIssues.length?'Prüfen':'');
+ if(edgeIssues.length)edge.tone=edgeIssues.some(x=>x.tone==='bad')?'bad':'warn';
+ const macro=check(m?.fields?.marketSummaryDay,week,qualityPresent(m?.fields?.marketSummary));
+ return {session,close,columns,currencies,carry,carryCount,edge,edgeIssues,tracked:tracked.length,edges,macro,
+  backup:check(stamp(backup),week,qualityPresent(backup))};
+}
+function dataQualityPanel(m,pairs){
+ let backup;
+ try{backup=localStorage.getItem('fxdesk-last-backup')}catch{}
+ const q=deskQuality(m,localDate(),window.FXEdgeFinder?.latest?.()||[],backup,pairs);
+ const shown=d=>d.day?dateFmt(d.day):'–';
+ const jump=(key,code='')=>'data-action="quality-open" data-quality="'+key+'" data-code="'+code+'"';
+ const cell=(label,detail,tone,action)=>'<button type="button" class="dq-link dq-'+tone+'" '+action+'><span>'+esc(label)+'</span><strong>'+esc(detail)+' ↗</strong></button>';
+ const tiles=!m?[]:q.columns.map(([key,label])=>{
+  const pending=q.currencies.filter(r=>r[key].tone!=='good');
+  const tone=pending.some(r=>r[key].tone==='bad')?'bad':pending.length?'warn':'good';
+  return cell(label,pending.length?pending.length+' von 8 prüfen':'8 von 8 aktuell',tone,jump(key,pending[0]?.code||C[0]));
+ });
+ const stat=(label,d,action)=>cell(label,d.label+(d.day?' · '+shown(d):''),d.tone,action);
+ const edgeLabel='EdgeFinder · '+(q.tracked?'aktive':'importierte')+' Paare';
+ const edgeDetail=q.edges.length?(q.edges.length-q.edgeIssues.length)+' von '+q.edges.length+' aktuell':'Kein Import';
+ const extras=[...(m?[stat('Carry · '+q.carryCount+'/56',q.carry,jump('rates',C[0]))]:[]),
+  cell(edgeLabel,edgeDetail,q.edge.tone,'data-nav="sources"'),m?stat('Marktüberblick',q.macro,jump('overview')):cell('Marktüberblick','Neue Analyse','warn','data-action="new-macro"'),
+  stat('Backup-Export',q.backup,'data-action="export"')];
+ const rows=(m?q.currencies:[]).map(row=>'<tr><th scope="row">'+row.code+'</th>'+q.columns.map(([key,label])=>{
+  const d=row[key];
+  return '<td><button type="button" class="dq-status dq-'+d.tone+'" '+jump(key,row.code)+' aria-label="'+attr(row.code+' '+label+' · '+d.label+' '+shown(d))+'">'+esc(d.label)+(d.fallback?'<small>Ersatztermin</small>':'')+(d.day?'<small>'+shown(d)+'</small>':'')+'</button></td>';
+ }).join('')+'</tr>').join('');
+ const notes=q.edgeIssues.map(x=>x.pair+' · '+x.label+(x.day?' '+shown(x):'')).join(' / ');
+ return '<section class="card card-pad dq-panel"><div class="dq-head"><h2>Datenqualität</h2><span class="text-small">'+
+  (m?'Analyse vom '+esc(dateFmt(m.date)):'Noch keine Marktanalyse')+'</span></div><div class="dq-grid">'+tiles.concat(extras).join('')+'</div>'+
+  '<details><summary>'+(m?'Alle Währungen und Prüfkriterien':'Prüfkriterien')+'</summary>'+(m?'<div class="dq-scroll"><table><thead><tr><th>Währung</th>'+
+  q.columns.map(([,label])=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>':'')+
+  (notes?'<p class="text-small">EdgeFinder · '+esc(notes)+'</p>':'')+
+  '<p class="text-small">Für den Wochenvergleich braucht es einen gespeicherten Zinspfad von vor 7 bis 10 Tagen. Ein Ersatztermin ist der letzte verfügbare Termin eines kürzeren Vorwochenpfads.</p>'+
+  '<p class="text-small">Rates, Wochenvergleich, Carry und EdgeFinder ab '+dateFmt(q.session)+', 2Y-Schluss ab '+dateFmt(q.close)+'. Samstag und Sonntag werden übersprungen. Feiertage sind nicht berücksichtigt.</p>'+
+  '<p class="text-small">Real Yield, Zentralbank-Ton, Marktüberblick und Backup-Export werden nach mehr als sieben Kalendertagen zur Prüfung markiert. EdgeFinder prüft aktive Paare, sonst alle importierten Paare. Die Prüfung bewertet Datenstand und Vollständigkeit. Sie bestätigt keine Übereinstimmung mit Livekursen.</p></details></section>';
+}
+function openQualityCheck(key,code){
+ const m=latestAnalysis();
+ if(!m){navigate('macros');return}
+ if(key==='overview'){navigate('macro',m.id,'overview')}
+ else{
+  if(!C.includes(code))return;
+  state.currency=code;
+  currencyDetailStates.set(m.id+':'+code+':'+(['yield','real'].includes(key)?'C':'A'),true);
+  navigate('macro',m.id,'currencies');
+ }
+ const query={rates:'[data-action="read-rates-import"]',overview:'[data-bind="fields.marketSummary"]',
+  yield:'#yield-close-value',weekly:'[data-bind="currencies.'+code+'.pricingChange"]',
+  real:'[data-bind="currencies.'+code+'.real"]',tone:'[data-bind="currencies.'+code+'.tone"]'}[key];
+ const target=$(query);
+ target?.scrollIntoView?.({block:'center'});
+ target?.focus?.({preventScroll:true});
+}
 function renderHome(){
  const m=latestAnalysis(),trades=tradeListRecords(),open=trades.filter(t=>t.status==='Offen');
  const card=(title,body)=>panel('<div class="card-pad">'+sectionHeader(title)+body+'</div>');
@@ -237,7 +346,7 @@ function renderHome(){
  }
  const events=calendar.filter(e=>e&&qualityDate(e.at)?.end>=Date.now()&&(!pairs.length||pairs.some(pair=>eventCurrenciesMatch(e,pair.slice(0,3),pair.slice(3))))).sort((a,b)=>qualityDate(a.at).start-qualityDate(b.at).start);
  const actions=m?btn('week-open','Aktuelle Wochenanalyse öffnen','primary')+btn('desk-pairs','Paar-Screener öffnen'):'';
- return pageHead('Workspace','Heute',dateFmt(localDate()),actions)+renderTradeBalance()+'<div class="panel-grid"><div class="list-stack">'+
+ return pageHead('Workspace','Heute',dateFmt(localDate()),actions)+dataQualityPanel(m,pairs)+renderTradeBalance()+'<div class="panel-grid"><div class="list-stack">'+
  card('Erneut prüfen',reviews.map(({p,changes})=>btn('desk-pair',esc(p.pair)+' · '+esc(changes[0])+(changes.length>1?' · Weitere Änderungen':''),'outline',`data-pair-id="${attr(p.id)}"`)).join(' ')||'<p>Keine erfasste Änderung bei deinen beobachteten Paaren.</p>')+
  card('Wochenanalyse',m?recordRow(m):btn('new-macro','Morgenanalyse starten','primary'))+
  card('Nächste Termine',events.length?'<ul>'+events.map(e=>'<li>'+esc(e.currency||'Global')+' · '+esc(e.title||'Termin')+' · '+esc(qualityDate(e.at).dayOnly?dateFmt(e.at):dateTimeFmt(e.at))+'</li>').join('')+'</ul>':'<p>Keine anstehenden Termine für die aktuelle Auswahl erfasst.</p>')+
@@ -264,7 +373,7 @@ function renderMacro(m){const tabs=[['overview','Überblick'],['currencies','Wä
 function renderDetailHead(r,eyebrow,subtitle){return `<div class="detail-banner"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(r.title)}</h1><div class="detail-meta">${esc(subtitle)} · Zuletzt geändert ${dateTimeFmt(r.updatedAt)} ${r.kind==='trade'?badge(r.status,statusTone(r.status)):badge(r.reviewed?'Abgeschlossen':'Entwurf',r.reviewed?'good':'neutral')}</div></div><div class="detail-actions">${r.kind==='trade'?btn(isJournalTrade(r)?'go-journal':'go-trades',isJournalTrade(r)?'Zum Journal':'Zu den Trade-Ideen','ghost'):''}${r.kind==='macro'?btn('daily-analysis','Neue Tagesanalyse','primary'):''}${btn('duplicate','Duplizieren')}${btn('print','Drucken')}${btn('delete-record','Löschen','ghost')}</div></div>`}
 function renderTabs(tabs){return `<div class="tabs" role="tablist" aria-label="Bereiche">${tabs.map(([id,label])=>`<button role="tab" aria-selected="${state.tab===id}" class="tab ${state.tab===id?'active':''}" data-tab="${id}">${esc(label)}</button>`).join('')}</div>`}
 function macroPairStats(m){const pairs=pairList(m);let done=0,total=0,ready=0,watch=0;for(const p of pairs){const s=pairCheckTotals(p);done+=s.done;total+=s.total;if(p.status==='Bereit für Trade-Idee')ready++;if(p.status==='Watchlist')watch++}return {pairs:pairs.length,done,total,ready,watch,missing:total-done}}
-function renderMacroOverview(m){const stats=macroPairStats(m);return `<div class="review-strip"><div class="review-cell"><div class="label">Analyse-Datum</div><div class="value">${dateFmt(m.date)}</div></div><div class="review-cell"><div class="label">FX-Paare</div><div class="value">${stats.pairs} vorbereitet</div></div><div class="review-cell"><div class="label">Kandidaten</div><div class="value">${pairList(m).filter(p=>p.status==='Kandidat').length}</div></div><div class="review-cell"><div class="label">Bereit / Watchlist</div><div class="value">${stats.ready} / ${stats.watch}</div></div></div><div class="panel-grid"><div class="list-stack">${panel(`<div class="card-pad">${sectionHeader('Überblick erfassen','Der tägliche Snapshot trennt Währungs-Rohdaten von paarbezogener Makro-Validierung.')}<div class="form-grid">${field('date','Analyse-Datum','date','',null,'','',m.date)}${textField('title','Titel',m.title,'Morgenanalyse …','')}${field('fields.asOf','Datenstand / Uhrzeit','datetime-local','',null,'Alle Uhrzeiten in Europe/Zurich interpretieren.','',get(m,'fields.asOf'))}${field('fields.horizon','Analyse-Horizont','select','',['2–5 Handelstage','1–3 Wochen','Beides'],'','',get(m,'fields.horizon'))}</div>${boxField('fields.marketSummary','Globaler Markt-Überblick / Haupttreiber',get(m,'fields.marketSummary'),'Nur das allgemeine Umfeld: z. B. US-Rates dominieren, Risk-Off wegen Geopolitik, Öl-Schock. Die paarbezogene Bewertung machst du in der FX Paar-Makro-Checkliste.')}${boxField('fields.overnight','Wichtige Overnight-Entwicklungen',get(m,'fields.overnight'),'Fakten, Veröffentlichungsdatum, Quelle, EdgeFinder-Überschneidung und Interpretation getrennt halten')}</div>`)}${panel(`<div class="card-pad">${sectionHeader('Dein neuer Morgenprozess','Einmal Rohdaten erfassen, dann alle '+stats.pairs+' Paare vergleichen.')}<div class="callout-list">${[['1','EdgeFinder Baseline','Score, Bias, Real Yield Proxy, COT/Retail und relevante Score-Komponenten pro Währung übernehmen.'],['2','Währungen & Rates','Zentralbank, Markpricing, 2Y jetzt, 2Y vor 1W und 2Y vor 2W einmal pro Währung erfassen.'],['3','FX Paar-Makro-Checkliste','Alle '+stats.pairs+' Paare prüfen: Event Risk, Zentralbanken, Rates, Real Yield, Driver, Risk, Intermarket, Positioning und neue Daten.'],['4','Trade-Idee / Journal','Nur die besten Paare als Trade-Idee übernehmen und Entry, Screenshots, Risiko und Review dokumentieren.']].map(x=>`<div class="callout-item"><div class="callout-number">${x[0]}</div><div><strong>${x[1]}</strong><p>${x[2]}</p></div></div>`).join('')}</div><div class="inline-actions mt-24">${btn('macro-currencies','Währungen & Rates','primary')}${btn('macro-pairs','FX Paar-Checkliste öffnen')}</div></div>`)}</div><div class="list-stack">${panel(`<div class="card-pad">${sectionHeader('Analyse-Fortschritt')}${progress(stats.done,stats.total)}<p class="text-small mt-16">Die alte Tages-Makro-Checkliste wurde entfernt. Makro wird jetzt direkt pro FX-Paar geprüft, damit du keine Zentralbank-/Rates-Texte in ein globales Feld quetschen musst.</p>${btn('macro-pairs','FX Paar-Makro öffnen','outline')}</div>`)}${panel(`<div class="card-pad">${sectionHeader('Schnellzugriff auf Quellen')}${sourceLinks(['calendar','reuters','fedwatch','treasury','fredreal','cftc'])}<p class="text-small mt-16">Die Links öffnen die Originalquellen. Es werden keine Kurse oder News automatisch geladen.</p></div>`)}${panel(`<div class="card-pad">${sectionHeader('Snapshot abschliessen')}<p class="text-small">Ein abgeschlossener Snapshot bleibt bearbeitbar. Beim Übernehmen in einen Trade wird eine separate Kopie eingefroren.</p>${btn('toggle-review',m.reviewed?'Analyse wieder öffnen':'Als abgeschlossen markieren',m.reviewed?'outline':'primary')}</div>`)}</div></div>`}
+function renderMacroOverview(m){const stats=macroPairStats(m);return `<div class="review-strip"><div class="review-cell"><div class="label">Analyse-Datum</div><div class="value">${dateFmt(m.date)}</div></div><div class="review-cell"><div class="label">FX-Paare</div><div class="value">${stats.pairs} vorbereitet</div></div><div class="review-cell"><div class="label">Kandidaten</div><div class="value">${pairList(m).filter(p=>p.status==='Kandidat').length}</div></div><div class="review-cell"><div class="label">Bereit / Watchlist</div><div class="value">${stats.ready} / ${stats.watch}</div></div></div><div class="panel-grid"><div class="list-stack">${panel(`<div class="card-pad">${sectionHeader('Überblick erfassen','Der tägliche Snapshot trennt Währungs-Rohdaten von paarbezogener Makro-Validierung.')}<div class="form-grid">${field('date','Analyse-Datum','date','',null,'','',m.date)}${textField('title','Titel',m.title,'Morgenanalyse …','')}${field('fields.asOf','Datenstand / Uhrzeit','datetime-local','',null,'Alle Uhrzeiten in Europe/Zurich interpretieren.','',get(m,'fields.asOf'))}${field('fields.horizon','Analyse-Horizont','select','',['2–5 Handelstage','1–3 Wochen','Beides'],'','',get(m,'fields.horizon'))}</div>${boxField('fields.marketSummary','Globaler Markt-Überblick / Haupttreiber',get(m,'fields.marketSummary'),'Nur das allgemeine Umfeld: z. B. US-Rates dominieren, Risk-Off wegen Geopolitik, Öl-Schock. Die paarbezogene Bewertung machst du in der FX Paar-Makro-Checkliste.')}<div class="inline-actions"><span class="text-small">Marktüberblick geprüft · <span id="market-checked-day">${esc(validYieldDate(m.fields?.marketSummaryDay)?dateFmt(m.fields.marketSummaryDay):'–')}</span></span>${btn('confirm-market','Überblick für heute bestätigen','outline')}</div>${boxField('fields.overnight','Wichtige Overnight-Entwicklungen',get(m,'fields.overnight'),'Fakten, Veröffentlichungsdatum, Quelle, EdgeFinder-Überschneidung und Interpretation getrennt halten')}</div>`)}${panel(`<div class="card-pad">${sectionHeader('Dein neuer Morgenprozess','Einmal Rohdaten erfassen, dann alle '+stats.pairs+' Paare vergleichen.')}<div class="callout-list">${[['1','EdgeFinder Baseline','Score, Bias, Real Yield Proxy, COT/Retail und relevante Score-Komponenten pro Währung übernehmen.'],['2','Währungen & Rates','Zentralbank, Markpricing, 2Y jetzt, 2Y vor 1W und 2Y vor 2W einmal pro Währung erfassen.'],['3','FX Paar-Makro-Checkliste','Alle '+stats.pairs+' Paare prüfen: Event Risk, Zentralbanken, Rates, Real Yield, Driver, Risk, Intermarket, Positioning und neue Daten.'],['4','Trade-Idee / Journal','Nur die besten Paare als Trade-Idee übernehmen und Entry, Screenshots, Risiko und Review dokumentieren.']].map(x=>`<div class="callout-item"><div class="callout-number">${x[0]}</div><div><strong>${x[1]}</strong><p>${x[2]}</p></div></div>`).join('')}</div><div class="inline-actions mt-24">${btn('macro-currencies','Währungen & Rates','primary')}${btn('macro-pairs','FX Paar-Checkliste öffnen')}</div></div>`)}</div><div class="list-stack">${panel(`<div class="card-pad">${sectionHeader('Analyse-Fortschritt')}${progress(stats.done,stats.total)}<p class="text-small mt-16">Die alte Tages-Makro-Checkliste wurde entfernt. Makro wird jetzt direkt pro FX-Paar geprüft, damit du keine Zentralbank-/Rates-Texte in ein globales Feld quetschen musst.</p>${btn('macro-pairs','FX Paar-Makro öffnen','outline')}</div>`)}${panel(`<div class="card-pad">${sectionHeader('Schnellzugriff auf Quellen')}${sourceLinks(['calendar','reuters','fedwatch','treasury','fredreal','cftc'])}<p class="text-small mt-16">Die Links öffnen die Originalquellen. Es werden keine Kurse oder News automatisch geladen.</p></div>`)}${panel(`<div class="card-pad">${sectionHeader('Snapshot abschliessen')}<p class="text-small">Ein abgeschlossener Snapshot bleibt bearbeitbar. Beim Übernehmen in einen Trade wird eine separate Kopie eingefroren.</p>${btn('toggle-review',m.reviewed?'Analyse wieder öffnen':'Als abgeschlossen markieren',m.reviewed?'outline':'primary')}</div>`)}</div></div>`}
 // Read-only summary of the existing currency fields; never supplies saved defaults.
 function currencySummaryHtml(m,c){
   const d=m.currencies?.[c]||{},cur=D.CURRENCIES[c];
@@ -869,7 +978,7 @@ function importYieldHistory(incoming,local){
  }
  return result;
 }
-function currencyInputSections(m,c,d){return `<details class="currency-input-section card" data-currency-detail="${attr(m.id+':'+c+':A')}"${currencyDetailOpen(m.id+':'+c+':A')}><summary class="currency-section-heading" id="currency-section-A">Zinspfad</summary><div class="currency-section-body"><div class="form-grid">${currencyField(c,'bankRate','Aktueller Leitzins (%)','number','0.00','','Wert in Prozent eintragen; für deine Vergleiche denselben Referenzsatz verwenden.')}${currencyField(c,'bankDate','Letzte Zentralbankentscheidung','date')}${currencyField(c,'nextMeetingDate','Nächste Zentralbank-Sitzung','date')}${currencyField(c,'tone','Zentralbank-Ton','select','',['Hawkish','Leicht Hawkish','Neutral','Leicht Dovish','Dovish','Unklar'])}${currencyField(c,'pricingNext','Nächste Sitzung: erwartete Veränderung (bp)','number','z. B. -25')}</div><div id="meeting-week">${weeklyPricingHtml(m,c)}</div><div class="form-grid">${currencyField(c,'pricing3m','Pricing in 3 Monaten (kumulierte bp)','number','Optional')}${currencyField(c,'pricing12m','Pricing in 12 Monaten (kumulierte bp)','number','Optional')}</div><div class="currency-subsection"><h4>Erwartungsänderung gegenüber Vorwoche</h4><div class="form-grid">${changeHorizonFields(c,d)}${currencyField(c,'pricingChange','Änderung des gewählten Pricings ggü. Vorwoche (bp)','number','z. B. +12.5','','Kumulierte Erwartungsänderung in bp. Positiv = hawkisheres Pricing, negativ = dovisheres Pricing. Keine Hike-/Hold-/Cut-Wahrscheinlichkeit.')}</div></div></div></details><details class="currency-input-section card" data-currency-detail="${attr(m.id+':'+c+':B')}"${currencyDetailOpen(m.id+':'+c+':B')}><summary class="currency-section-heading" id="currency-section-B">Sitzungswahrscheinlichkeiten</summary><div class="currency-section-body"><div class="currency-subsection"><h4>Sitzungswahrscheinlichkeiten</h4><p class="currency-section-note">Aktuell in %, Veränderung gegenüber Vorwoche in Prozentpunkten (pp).</p><div class="currency-probabilities"><div class="currency-probability-column">${currencyField(c,'probHike','Hike aktuell (%)','number','0–100')}${currencyField(c,'probHikeChange','Hike Δ Vorwoche (pp)','number','z. B. +8')}</div><div class="currency-probability-column">${currencyField(c,'probHold','Hold / Pause aktuell (%)','number','0–100')}${currencyField(c,'probHoldChange','Hold Δ Vorwoche (pp)','number','z. B. -3')}</div><div class="currency-probability-column">${currencyField(c,'probCut','Cut aktuell (%)','number','0–100')}${currencyField(c,'probCutChange','Cut Δ Vorwoche (pp)','number','z. B. -5')}</div></div></div>${probabilityTable(m,c)}</div></details><details class="currency-input-section card" data-currency-detail="${attr(m.id+':'+c+':C')}"${currencyDetailOpen(m.id+':'+c+':C')}><summary class="currency-section-heading" id="currency-section-C">2Y & Realzins</summary><div class="currency-section-body">${yieldEditor(c,d)}<div class="form-grid">${currencyField(c,'yield2','2Y-Rendite aktuell (%)','number','',null,'','','readonly')}${currencyField(c,'yield2Prev','Vor 1 Woche (%)','number','',null,'','','readonly')}${currencyField(c,'yield2Prev2','Vor 2 Wochen (%)','number','',null,'','','readonly')}${currencyField(c,'real','EdgeFinder Real Yield (%)','number','Leitzins − CPI YoY')}<div class="field"><span>Real Yield · Stand <span id="real-observation-day">${esc(d.realHistoryDay?dateFmt(d.realHistoryDay):'–')}</span></span>${btn('confirm-real-yield','Wert für heute bestätigen','outline')}</div>${currencyField(c,'realTenor','Realzins-Definition / Methode','text','EdgeFinder: Leitzins − CPI YoY')}</div></div></details><section class="currency-input-section card" aria-labelledby="currency-section-D"><div class="currency-section-heading"><span class="currency-section-letter" aria-hidden="true">D</span><h3 id="currency-section-D">Bias & Interpretation</h3></div><div class="currency-section-body"><div class="form-grid">${currencyField(c,'bias','Währungs-Bias','select','',D.bias)}${currencyField(c,'confidence','Confidence','select','',['High','Medium','Low'])}${currencyField(c,'asOf','Datenstand / Uhrzeit','datetime-local')}</div>${boxField(`currencies.${c}.notes`,'Interpretation',d.notes,'Was hat sich verändert, was ist eingepreist und was könnte den Bias ändern?')}${boxField(`currencies.${c}.source`,'Quellen / Links / Datenstand',d.source,'Originalquelle, Zeitpunkt, ggf. Datenanbieter und Kontrakt')}</div></section>`}
+function currencyInputSections(m,c,d){return `<details class="currency-input-section card" data-currency-detail="${attr(m.id+':'+c+':A')}"${currencyDetailOpen(m.id+':'+c+':A')}><summary class="currency-section-heading" id="currency-section-A">Zinspfad</summary><div class="currency-section-body"><div class="form-grid">${currencyField(c,'bankRate','Aktueller Leitzins (%)','number','0.00','','Wert in Prozent eintragen; für deine Vergleiche denselben Referenzsatz verwenden.')}${currencyField(c,'bankDate','Letzte Zentralbankentscheidung','date')}${currencyField(c,'nextMeetingDate','Nächste Zentralbank-Sitzung','date')}${currencyField(c,'tone','Zentralbank-Ton','select','',['Hawkish','Leicht Hawkish','Neutral','Leicht Dovish','Dovish','Unklar'])}<div class="field"><span>Ton geprüft · <span id="tone-checked-day">${esc(validYieldDate(d.toneCheckedDay)?dateFmt(d.toneCheckedDay):'–')}</span></span>${btn('confirm-tone','Ton für heute bestätigen','outline')}</div>${currencyField(c,'pricingNext','Nächste Sitzung: erwartete Veränderung (bp)','number','z. B. -25')}</div><div id="meeting-week">${weeklyPricingHtml(m,c)}</div><div class="form-grid">${currencyField(c,'pricing3m','Pricing in 3 Monaten (kumulierte bp)','number','Optional')}${currencyField(c,'pricing12m','Pricing in 12 Monaten (kumulierte bp)','number','Optional')}</div><div class="currency-subsection"><h4>Erwartungsänderung gegenüber Vorwoche</h4><div class="form-grid">${changeHorizonFields(c,d)}${currencyField(c,'pricingChange','Änderung des gewählten Pricings ggü. Vorwoche (bp)','number','z. B. +12.5','','Kumulierte Erwartungsänderung in bp. Positiv = hawkisheres Pricing, negativ = dovisheres Pricing. Keine Hike-/Hold-/Cut-Wahrscheinlichkeit.')}</div></div></div></details><details class="currency-input-section card" data-currency-detail="${attr(m.id+':'+c+':B')}"${currencyDetailOpen(m.id+':'+c+':B')}><summary class="currency-section-heading" id="currency-section-B">Sitzungswahrscheinlichkeiten</summary><div class="currency-section-body"><div class="currency-subsection"><h4>Sitzungswahrscheinlichkeiten</h4><p class="currency-section-note">Aktuell in %, Veränderung gegenüber Vorwoche in Prozentpunkten (pp).</p><div class="currency-probabilities"><div class="currency-probability-column">${currencyField(c,'probHike','Hike aktuell (%)','number','0–100')}${currencyField(c,'probHikeChange','Hike Δ Vorwoche (pp)','number','z. B. +8')}</div><div class="currency-probability-column">${currencyField(c,'probHold','Hold / Pause aktuell (%)','number','0–100')}${currencyField(c,'probHoldChange','Hold Δ Vorwoche (pp)','number','z. B. -3')}</div><div class="currency-probability-column">${currencyField(c,'probCut','Cut aktuell (%)','number','0–100')}${currencyField(c,'probCutChange','Cut Δ Vorwoche (pp)','number','z. B. -5')}</div></div></div>${probabilityTable(m,c)}</div></details><details class="currency-input-section card" data-currency-detail="${attr(m.id+':'+c+':C')}"${currencyDetailOpen(m.id+':'+c+':C')}><summary class="currency-section-heading" id="currency-section-C">2Y & Realzins</summary><div class="currency-section-body">${yieldEditor(c,d)}<div class="form-grid">${currencyField(c,'yield2','2Y-Rendite aktuell (%)','number','',null,'','','readonly')}${currencyField(c,'yield2Prev','Vor 1 Woche (%)','number','',null,'','','readonly')}${currencyField(c,'yield2Prev2','Vor 2 Wochen (%)','number','',null,'','','readonly')}${currencyField(c,'real','EdgeFinder Real Yield (%)','number','Leitzins − CPI YoY')}<div class="field"><span>Real Yield · Stand <span id="real-observation-day">${esc(d.realHistoryDay?dateFmt(d.realHistoryDay):'–')}</span></span>${btn('confirm-real-yield','Wert für heute bestätigen','outline')}</div>${currencyField(c,'realTenor','Realzins-Definition / Methode','text','EdgeFinder: Leitzins − CPI YoY')}</div></div></details><section class="currency-input-section card" aria-labelledby="currency-section-D"><div class="currency-section-heading"><span class="currency-section-letter" aria-hidden="true">D</span><h3 id="currency-section-D">Bias & Interpretation</h3></div><div class="currency-section-body"><div class="form-grid">${currencyField(c,'bias','Währungs-Bias','select','',D.bias)}${currencyField(c,'confidence','Confidence','select','',['High','Medium','Low'])}${currencyField(c,'asOf','Datenstand / Uhrzeit','datetime-local')}</div>${boxField(`currencies.${c}.notes`,'Interpretation',d.notes,'Was hat sich verändert, was ist eingepreist und was könnte den Bias ändern?')}${boxField(`currencies.${c}.source`,'Quellen / Links / Datenstand',d.source,'Originalquelle, Zeitpunkt, ggf. Datenanbieter und Kontrakt')}</div></section>`}
 // Transient view state only; no changes to records or IndexedDB.
 const currencyDetailStates=new Map();
 function currencyDetailOpen(key){return currencyDetailStates.get(key)?' open':'';}
@@ -2116,6 +2225,13 @@ if(key.startsWith('currencies.') && (key.endsWith('.pricingChangeHorizonChoice')
     updateRecord(doc);return;
   }
 }
+if(doc.kind==='macro'&&(key==='fields.marketSummary'||key==='currencies.'+state.currency+'.tone')){
+ const tone=key!=='fields.marketSummary',data=tone?currencyData(doc,state.currency):doc.fields;
+ const day=qualityPresent(value)?localDate():'';
+ data[tone?'toneCheckedDay':'marketSummaryDay']=day;
+ const stamp=$(tone?'#tone-checked-day':'#market-checked-day');
+ if(stamp)stamp.textContent=day?dateFmt(day):'–';
+}
 if(key.startsWith('pairs.')){const parts=key.split('.'),id=parts[1],prop=parts.slice(2).join('.');if(!Array.isArray(doc.pairs))doc.pairs=[];let p=doc.pairs.find(x=>x.id===id);if(!p){p={id};doc.pairs.push(p)}if(prop==='pair')value=value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,6);rememberPairBasis(doc,p);p[prop]=value;updateRecord(doc);if(['direction','status','confidence','edge','rates','driver','technical','catalystEventId'].includes(prop)||(prop==='pair'&&value.length===6))render();refreshPairScreen();refreshPairDetailExcerpts();if(prop==='repriceOverrideValue'||prop==='repriceOverrideReason')refreshPairRatesView(doc,p);return}const previousDecision=doc.decision;if(doc.kind==='trade'&&key==='status'&&value==='Offen')captureRatesEntry(doc);if(key==='status'&&window.FXAnalytics)window.FXAnalytics.capture(doc,doc.status,value,now());if(key==='realizedPnl'||key==='realizedChf')doc.realizedPnlCurrency=pnlCurrency(doc);set(doc,key,value);if(doc.kind==='trade'&&key==='decision'&&value!==previousDecision){doc.approvalAt='';doc.checklist.finalDecision='todo';if(doc.status==='Bereit')doc.status='Watchlist';}if(key.startsWith('currencies.'+state.currency+'.')){
  const d=currencyData(doc,state.currency);
  if(key.endsWith('.real')||(key.endsWith('.realTenor')&&d.realHistoryDay===localDate())){
@@ -2152,7 +2268,7 @@ async function deleteRecord(){const doc=current();if(!doc)return;await flush();s
 function duplicateRecord(){const doc=current();if(!doc)return;const copy=clone(doc);copy.id=uid();copy.title=doc.title+' · Kopie';copy.createdAt=now();copy.updatedAt=now();copy.images=[];rekeyCopiedEvents(copy);if(copy.kind==='trade'){delete copy.ratesEntry;delete copy.analyticsEntry;delete copy.analyticsRejectedAt;copy.status='Idee';copy.decision='Offen';copy.approvalAt='';copy.approvalNotes='';copy.journal=[];copy.exitPrice='';copy.closedAt='';copy.realizedR='';copy.realizedPnl='';delete copy.realizedPnlCurrency;delete copy.realizedChf;delete copy.openChf;delete copy.bestR;delete copy.exitReason;copy.checklist.finalDecision='todo'}else {copy.reviewed=false;copy.carriedFrom={id:doc.id,date:doc.date,title:doc.title,copiedAt:copy.createdAt};}state.records.unshift(copy);markDirty();navigate(copy.kind==='trade'?'trade':'macro',copy.id);toast('Kopie erstellt. Screenshots werden nicht dupliziert.')}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
 const blobData=blob=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(blob)});
-async function exportBackup(){try{await flush();$('#save-status').textContent='Backup wird erstellt …';const assets=[];for(const a of state.assets.values())assets.push({id:a.id,ownerId:a.ownerId,name:a.name,type:a.type,size:a.size,caption:a.caption,phase:a.phase||'',createdAt:a.createdAt,data:await blobData(a.blob)});const payload={format:'fx-edgefinder-companion-backup',version:1,exportedAt:now(),settings:clone(state.settings),records:clone(state.records),assets,research:window.FXResearchBackup.capture()};download(new Blob([JSON.stringify(payload)],{type:'application/json'}),'fx-edgefinder-companion-backup-'+localDate()+'.json');localStorage.setItem('fxdesk-last-backup',now());$('#save-status').textContent='Alles gespeichert';toast('Vollständiges Backup erstellt – inklusive Screenshots, ChatGPT-Analysen und Trainingssammlung.')}catch(e){$('#save-status').textContent='Backup fehlgeschlagen';toast('Backup fehlgeschlagen: '+e.message,'error')}}
+async function exportBackup(){try{await flush();$('#save-status').textContent='Backup wird erstellt …';const assets=[];for(const a of state.assets.values())assets.push({id:a.id,ownerId:a.ownerId,name:a.name,type:a.type,size:a.size,caption:a.caption,phase:a.phase||'',createdAt:a.createdAt,data:await blobData(a.blob)});const payload={format:'fx-edgefinder-companion-backup',version:1,exportedAt:now(),settings:clone(state.settings),records:clone(state.records),assets,research:window.FXResearchBackup.capture()};download(new Blob([JSON.stringify(payload)],{type:'application/json'}),'fx-edgefinder-companion-backup-'+localDate()+'.json');localStorage.setItem('fxdesk-last-backup',now());if(state.route==='home')render();$('#save-status').textContent='Alles gespeichert';toast('Vollständiges Backup erstellt – inklusive Screenshots, ChatGPT-Analysen und Trainingssammlung.')}catch(e){$('#save-status').textContent='Backup fehlgeschlagen';toast('Backup fehlgeschlagen: '+e.message,'error')}}
 function decodeImageData(value){const m=/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(value||'');if(!m)throw new Error('Ungültige Bilddaten im Backup.');const raw=atob(m[2]);if(raw.length>15*1024*1024)throw new Error('Ein Backup-Bild ist zu gross.');const u=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)u[i]=raw.charCodeAt(i);return new Blob([u],{type:m[1]})}
 function validateBackup(data){if(data?.research!==undefined)window.FXResearchBackup.validate(data.research);if(!data||!['fx-edgefinder-companion-backup','fx-trade-desk-backup'].includes(data.format)||data.version!==1||!Array.isArray(data.records)||!Array.isArray(data.assets))throw new Error('Keine gültige FX-Trade-Desk-Backup-Datei (Version 1).');if(data.records.length>10000||data.assets.length>10000)throw new Error('Zu viele Einträge im Backup.');const ids=new Set();for(const r of data.records){if(!r||typeof r.id!=='string'||!['trade','macro'].includes(r.kind)||ids.has(r.id)||typeof r.fields!=='object'||!r.fields||Array.isArray(r.fields)||!Array.isArray(r.images)||!Array.isArray(r.events)||typeof r.checklist!=='object'||!r.checklist)throw new Error('Ein Backup-Eintrag ist ungültig oder doppelt.');ids.add(r.id)}const imageIds=new Set();let total=0;for(const a of data.assets){if(!a||typeof a.id!=='string'||imageIds.has(a.id)||typeof a.data!=='string')throw new Error('Ungültige Bildreferenz.');imageIds.add(a.id);total+=a.data.length;if(total>300*1024*1024)throw new Error('Backup überschreitet das unterstützte Bildvolumen.')}return data}
 async function readBackup(file){if(!file)return;try{if(file.size>300*1024*1024)throw new Error('Backup-Datei ist zu gross.');const data=validateBackup(JSON.parse(await file.text()));state.importPayload=data;modal('Backup importieren',`<div class="alert warn"><strong>${data.records.length} Einträge · ${data.assets.length} Screenshots</strong><p>Erstellt: ${dateTimeFmt(data.exportedAt)}. Prüfe, ob du die richtige Datei gewählt hast. Der Import kann bei vielen Bildern Speicherplatz benötigen.</p><p>${esc(window.FXResearchBackup.summary(data.research))}</p></div><div class="field"><label for="import-mode">Import-Modus</label><select id="import-mode"><option value="merge">Zusammenführen (bestehende Daten behalten)</option><option value="replace">Alle bestehenden Daten ersetzen</option></select><span class="hint">Beim Zusammenführen erhalten importierte Einträge bei ID-Konflikten neue IDs. Bei ChatGPT-Analysen, Reviews und Trainingsbeispielen bleiben beim Zusammenführen vorhandene Versionen mit gleicher Kennung erhalten. Ersetzen übernimmt die Research-Daten aus dem Backup vollständig; bei alten Backups ohne Research-Bereich bleiben sie unverändert.</span></div><p>Ein vollständiger Export deiner jetzigen Daten vor dem Import wird empfohlen.</p>`,btn('close-modal','Abbrechen')+btn('import-confirm','Import bestätigen','primary'))}catch(e){toast('Import fehlgeschlagen: '+e.message,'error')}}
@@ -2181,6 +2297,14 @@ case'save-yield-close':{
  const date=$('#yield-close-date').value,value=$('#yield-close-value').value;
  if(!storeYieldClose(doc,state.currency,date,value)){toast('Gültiges Schlussdatum und Rendite eintragen.','error');break}
  render();toast('Schlusswert gespeichert.');break;
+}
+case'quality-open':openQualityCheck(el.dataset.quality,el.dataset.code);break;
+case'confirm-tone':case'confirm-market':{
+ if(doc?.kind!=='macro')break;
+ const tone=action==='confirm-tone',data=tone?currencyData(doc,state.currency):doc.fields;
+ if(!qualityPresent(data?.[tone?'tone':'marketSummary'])){toast('Bitte zuerst eine Einschätzung erfassen.');break}
+ data[tone?'toneCheckedDay':'marketSummaryDay']=localDate();
+ updateRecord(doc);render();break;
 }
 case'read-rates-import':if(doc?.kind==='macro')readRatesFor(doc);break;
 case'confirm-real-yield':{
@@ -2270,6 +2394,9 @@ const topbar=$('.topbar');
 const syncTopbarHeight=()=>{if(topbar)document.documentElement.style.setProperty('--fx-topbar-height',topbar.getBoundingClientRect().height+'px')};
 syncTopbarHeight();
 if(typeof ResizeObserver!=='undefined'&&topbar)new ResizeObserver(syncTopbarHeight).observe(topbar);
+window.addEventListener('storage',event=>{
+ if(state.route==='home'&&['td.edgefinder.snapshots.v1','fxdesk-last-backup'].includes(event.key))render();
+});
 window.addEventListener('resize',()=>{syncTopbarHeight();syncCurrencyNavHeight()});
 $('#menu-button').addEventListener('click',()=>{$('#sidebar').classList.toggle('open');$('#mobile-shade').classList.toggle('open')});$('#mobile-shade').addEventListener('click',closeMenu);
 $('#theme-button').addEventListener('click',()=>{const light=document.documentElement.dataset.theme==='light';document.documentElement.dataset.theme=light?'dark':'light';localStorage.setItem('fxdesk-theme',light?'dark':'light')});

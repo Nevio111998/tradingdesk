@@ -1,6 +1,6 @@
-@import url('./style.base.v5.6.30.css');
+@import url('./style.base.v5.6.31.css');
 
-/* v5.6.30 trade overview add-on */
+/* v5.6.31 trade overview add-on */
 .trade-fundamental-addon{margin-top:22px}
 .trade-fundamental-addon>.divider{margin:22px 0}
 .trade-addon-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
@@ -117,3 +117,26 @@
  .rates-preview td:first-child,.rates-preview td[colspan]{grid-column:1/-1}
  .rates-preview td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
 }
+
+/* Home – compact source checks and a per-currency drill-down. */
+.dq-panel{margin-bottom:20px;min-width:0}
+.dq-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.dq-head h2{margin:0}
+.dq-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 14px}
+.dq-good{--dq-color:var(--accent)}
+.dq-warn{--dq-color:var(--amber)}
+.dq-bad{--dq-color:var(--red)}
+.dq-link,.dq-status{background:var(--surface2);color:var(--text);cursor:pointer;border:1px solid transparent;border-radius:8px;font:inherit;font-size:12px}
+.dq-link{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;padding:9px 10px;text-align:left}
+.dq-link strong,.dq-status{color:var(--dq-color);font-weight:600}
+.dq-panel button:is(:hover,:focus-visible){border-color:var(--dq-color);background:var(--surface3)}
+.dq-panel summary{margin-top:12px;font-size:12px;color:var(--accent);cursor:pointer}
+.dq-panel p{margin-top:10px}
+.dq-scroll{overflow-x:auto;margin-top:10px}
+.dq-scroll table{width:100%;border-collapse:collapse;font-size:12px}
+.dq-scroll :is(th,td){padding:4px;text-align:center;white-space:nowrap}
+.dq-scroll th:first-child{position:sticky;left:0;background:var(--surface);text-align:left}
+.dq-status{width:100%;padding:6px 9px}
+.dq-status small{display:block;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+@media(max-width:1050px){.dq-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.dq-grid{grid-template-columns:1fr}}

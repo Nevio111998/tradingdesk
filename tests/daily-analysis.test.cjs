@@ -40,7 +40,7 @@ function runtime() {
   vm.runInContext(read('data.base.v'+JSON.parse(read('build-info.json')).version+'.js'), context);
   const app = read('app.base.v'+JSON.parse(read('build-info.json')).version+'.js');
   assert(app.endsWith('init();\n})();\n'));
-  const expose = `window.test={weeklyCurveImport,currencyField,readRatesFor,saveRatesPreview,localDate,ratesMoveSize,researchPricingHistory,state,D,applyReportedProbability,pricingStand,validRatesRow,individualMeetings,backupContents,meetingDrivers,pairDriverText,driverTable,tradePricingSinceEntryHtml,tradeMeetingScenarios,meetingWindowEnd,probabilityHistory,pairProbabilityHtml,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
+  const expose = `window.test={deskQuality,weeklyCurveImport,currencyField,readRatesFor,saveRatesPreview,localDate,ratesMoveSize,researchPricingHistory,state,D,applyReportedProbability,pricingStand,validRatesRow,individualMeetings,backupContents,meetingDrivers,pairDriverText,driverTable,tradePricingSinceEntryHtml,tradeMeetingScenarios,meetingWindowEnd,probabilityHistory,pairProbabilityHtml,tradeCarryHtml,currentCarry,pairMeetingPath,pairRatesHistory,tradeRatesHistoryHtml,storePricingImport,pricingImportTable,pricingImportsFrom,dailyMacroCopy,dailyMacroModal,createDailyMacro,dailyMacroNotice,previousPairReview,pairScreen,pairScreenRows,macroPairStats,performImport,renderChecklists,renderExecution,renderTradeOverview,renderCheckGroup,pairDetailStates,rememberPairDetail,pairDetailHtml,dispatch,defaultRecord,pairTradeRecord,readiness,readinessHtml,renderFactor,approvalModal,saveApproval,handleBound,saveNow,relativeRepricingResult,expectedPolicyDifferentialResult,renderHome,renderMacro,renderTrade,renderSources,renderSettings,tradeFactorValue};`;
   vm.runInContext(app.replace(/init\(\);\n\}\)\(\);\n$/, expose + '\n})();\n'), context);
   const api = context.window.test;
   api.state.db = db;
@@ -54,6 +54,55 @@ function runtime() {
 
 
 (async()=>{
+{
+ const app=runtime(),m=app.defaultRecord('macro'),day='2026-12-14',fri='2026-12-11';
+ const codes=Object.keys(app.D.CURRENCIES);
+ m.fields={marketSummary:'Risk-on',marketSummaryDay:'2026-12-07'};
+ m.carry={day,values:{}};
+ for(const c of codes){
+  for(const b of codes)if(b!==c)m.carry.values[c+b]=0;
+  m.currencies[c]={bankRate:'0',bankRateAsOf:day,pricingNext:0,pricingNextAsOf:day,nextMeetingDate:'2027-01-01',
+   pricing3m:0,pricing3mAsOf:day,pricing12m:'0',pricing12mAsOf:day,pricingChange:'0',pricingChangeSource:'RateProbability',
+   pricingChangeAsOf:day,pricingChangeHistoricalAsOf:'2026-12-07',real:0,realHistoryDay:'2026-12-07',tone:'Neutral',toneCheckedDay:day,
+   yield2:'0',yieldCloseDate:fri,probHike:0,probHold:100,probCut:0};
+ }
+ const scores=[{symbol:'GBPJPY',captured_at:day,total_score:0},{symbol:'GBPCAD',captured_at:fri,total_score:3}];
+ const readQuality=()=>app.deskQuality(m,day,scores,'2026-12-06',['GBPJPY','GBPJPY','GBPNZD']);
+ const before=clone(m),q=readQuality();
+ assert.equal(q.session,day);assert.equal(q.close,fri);assert.equal(q.carryCount,56);
+ assert.equal(q.backup.tone,'warn');assert.equal(q.macro.tone,'good');
+ assert.equal(q.edges.length,2);assert.equal(q.edgeIssues[0].pair,'GBPNZD');
+ assert.equal(q.edgeIssues.length,1);
+ for(const row of q.currencies)for(const [key] of q.columns)assert.equal(row[key].tone,'good',key);
+ assert.deepEqual(clone(m),before);
+ const sunday=app.deskQuality(m,'2026-12-13',scores,null);
+ assert.equal(sunday.session,fri);assert.equal(sunday.close,fri);assert.equal(sunday.edge.tone,'bad');
+ assert.equal(sunday.currencies[0].rates.tone,'bad');
+ assert.equal(sunday.backup.label,'Fehlt');
+ const usd=m.currencies.USD;
+ usd.realHistoryDay='2026-12-06';usd.yieldCloseDate='2026-12-10';usd.pricing12m='';delete usd.toneCheckedDay;
+ usd.pricingChangeHistoricalAsOf=fri;delete m.carry.values.USDCHF;
+ const partial=readQuality(),us=partial.currencies.find(r=>r.code==='USD');
+ assert.equal(us.rates.label,'12M fehlt');assert.equal(us.weekly.label,'Basis prüfen');
+ assert.equal(us.real.label,'Veraltet');assert.equal(us.yield.label,'Veraltet');assert.equal(us.tone.label,'Ohne Datum');
+ assert.equal(partial.carry.tone,'warn');assert.equal(partial.carryCount,55);
+ m.date=app.localDate();app.state.records=[m];
+ const html=app.renderHome();
+ assert.match(html,/Datenqualität/);assert.match(html,/data-quality="real" data-code="USD"/);
+ assert.match(html,/55\/56/);
+ await app.dispatch('quality-open',{dataset:{quality:'tone',code:'USD'}});
+ assert.equal(app.state.id,m.id);assert.equal(app.state.currency,'USD');assert.equal(app.state.tab,'currencies');
+ assert.match(app.element('#view').innerHTML,/:USD:A" open/);
+ await app.dispatch('confirm-tone');
+ assert.equal(usd.toneCheckedDay,app.localDate());
+ app.handleBound({dataset:{bind:'fields.marketSummary'},value:'Neue Einschätzung'});
+ assert.equal(m.fields.marketSummaryDay,app.localDate());
+ const copy=app.dailyMacroCopy(m,'2027-01-03');
+ assert.equal(copy.fields.marketSummaryDay,m.fields.marketSummaryDay);
+ assert.equal(copy.currencies.USD.toneCheckedDay,usd.toneCheckedDay);
+ assert.equal(app.deskQuality(copy,'2027-01-03',[],null).macro.label,'Veraltet');
+ console.log('PASS: home data quality, weekdays, coverage, active pairs, zero, stale, future and missing values, navigation and copy dates.');
+}
 {
  const app=runtime(), day='2026-12-14',week='2026-12-07',last='2027-10-27',date='2027-12-08';
  const row={code:'USD',day,meetings:[date],implied:{[date]:4.451}};
@@ -196,6 +245,7 @@ function runtime() {
  for(const code of codes){
   const currency=m.currencies[code],point=history[code]['2026-12-14'].selected;
   assert.equal(currency.pricingChange,'-9.4');
+  assert.equal(app.deskQuality(m,'2026-12-14',[],null).currencies.find(r=>r.code===code).weekly.fallback,true);
   assert.equal(currency.pricingChangePreviousMeeting,'2027-10-27');
   assert.equal(point.previousMeeting,'2027-10-27');
   assert.equal(point.meeting,'2027-12-08');
