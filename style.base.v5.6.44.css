@@ -262,3 +262,9 @@
 .event-two{background:#fff3b6;color:#705400}
 .event-targets{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .event-targets button{font-size:13px}
+
+.screen-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.screen-heading p{margin:0;font-size:14px;color:var(--muted)}
+.screen-heading button{min-height:40px}
+.pair-screen-table td{font-variant-numeric:tabular-nums}
+.pair-screen-table tbody tr:focus-within{outline:2px solid var(--accent);outline-offset:-2px}
