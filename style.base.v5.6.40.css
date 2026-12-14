@@ -238,3 +238,8 @@
 .analysis-changes li{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;padding:8px 0;font-size:14px;overflow-wrap:anywhere}
 .analysis-changes li+li{border-top:1px solid var(--line)}
 .analysis-changes strong{font-variant-numeric:tabular-nums}
+
+.factor-conflict,.momentum-difference{padding:12px 14px;margin:12px 0;background:var(--surface2);border-left:3px solid var(--amber);border-radius:8px;font-size:14px;overflow-wrap:anywhere}
+.factor-conflict>div{margin-top:5px}
+.factor-pending{margin:10px 0}
+.factor-conflict>strong,.pair-screen-table small.factor-flag{color:var(--amber)}
