@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-20T14:53:30.767263Z",
+  "generatedAt": "2026-12-20T19:22:50.292955Z",
   "sources": [
     {
       "id": "fed",
       "name": "Federal Reserve",
       "url": "https://www.federalreserve.gov/newsevents.htm",
       "feedUrl": "https://www.federalreserve.gov/feeds/press_all.xml",
-      "checkedAt": "2026-12-20T14:53:30.767263Z",
-      "lastSuccessAt": "2026-12-20T14:53:30.767263Z",
+      "checkedAt": "2026-12-20T19:22:50.292955Z",
+      "lastSuccessAt": "2026-12-20T19:22:50.292955Z",
       "status": "ok"
     },
     {
@@ -16,8 +16,8 @@
       "name": "EZB",
       "url": "https://www.ecb.europa.eu/press/html/index.en.html",
       "feedUrl": "https://www.ecb.europa.eu/rss/press.html",
-      "checkedAt": "2026-12-20T14:53:30.767263Z",
-      "lastSuccessAt": "2026-12-20T14:53:30.767263Z",
+      "checkedAt": "2026-12-20T19:22:50.292955Z",
+      "lastSuccessAt": "2026-12-20T19:22:50.292955Z",
       "status": "ok"
     },
     {
@@ -25,8 +25,8 @@
       "name": "Bank of England",
       "url": "https://www.bankofengland.co.uk/news",
       "feedUrl": "https://www.bankofengland.co.uk/rss/news",
-      "checkedAt": "2026-12-20T14:53:30.767263Z",
-      "lastSuccessAt": "2026-12-20T14:53:30.767263Z",
+      "checkedAt": "2026-12-20T19:22:50.292955Z",
+      "lastSuccessAt": "2026-12-20T19:22:50.292955Z",
       "status": "ok"
     },
     {
@@ -34,8 +34,8 @@
       "name": "Bank of Japan",
       "url": "https://www.boj.or.jp/en/whatsnew/",
       "feedUrl": "https://www.boj.or.jp/en/rss/whatsnew.xml",
-      "checkedAt": "2026-12-20T14:53:30.767263Z",
-      "lastSuccessAt": "2026-12-20T14:53:30.767263Z",
+      "checkedAt": "2026-12-20T19:22:50.292955Z",
+      "lastSuccessAt": "2026-12-20T19:22:50.292955Z",
       "status": "ok"
     },
     {
@@ -43,8 +43,8 @@
       "name": "Reserve Bank of Australia",
       "url": "https://www.rba.gov.au/media-releases/",
       "feedUrl": "https://www.rba.gov.au/rss/rss-cb-media-releases.xml",
-      "checkedAt": "2026-12-20T14:53:30.767263Z",
-      "lastSuccessAt": "2026-12-20T14:53:30.767263Z",
+      "checkedAt": "2026-12-20T19:22:50.292955Z",
+      "lastSuccessAt": "2026-12-20T19:22:50.292955Z",
       "status": "ok"
     },
     {
@@ -52,8 +52,8 @@
       "name": "Reserve Bank of New Zealand",
       "url": "https://www.rbnz.govt.nz/news-and-events",
       "feedUrl": "https://www.rbnz.govt.nz/feeds/news",
-      "checkedAt": "2026-12-20T14:53:30.767263Z",
-      "lastSuccessAt": "2026-12-20T14:53:30.767263Z",
+      "checkedAt": "2026-12-20T19:22:50.292955Z",
+      "lastSuccessAt": "2026-12-20T19:22:50.292955Z",
       "status": "ok"
     },
     {
@@ -61,8 +61,8 @@
       "name": "Bank of Canada",
       "url": "https://www.bankofcanada.ca/press/",
       "feedUrl": "https://www.bankofcanada.ca/feed/",
-      "checkedAt": "2026-12-20T14:53:30.767263Z",
-      "lastSuccessAt": "2026-12-20T14:53:30.767263Z",
+      "checkedAt": "2026-12-20T19:22:50.292955Z",
+      "lastSuccessAt": "2026-12-20T19:22:50.292955Z",
       "status": "ok"
     },
     {
@@ -70,8 +70,8 @@
       "name": "Schweizerische Nationalbank",
       "url": "https://www.snb.ch/en/news-publications",
       "feedUrl": "https://www.snb.ch/public/rss/en/mopo",
-      "checkedAt": "2026-12-20T14:53:30.767263Z",
-      "lastSuccessAt": "2026-12-20T14:53:30.767263Z",
+      "checkedAt": "2026-12-20T19:22:50.292955Z",
+      "lastSuccessAt": "2026-12-20T19:22:50.292955Z",
       "status": "ok"
     },
     {
@@ -79,8 +79,8 @@
       "name": "BBC Business",
       "url": "https://www.bbc.com/news/business",
       "feedUrl": "https://feeds.bbci.co.uk/news/business/rss.xml",
-      "checkedAt": "2026-12-20T14:53:30.767263Z",
-      "lastSuccessAt": "2026-12-20T14:53:30.767263Z",
+      "checkedAt": "2026-12-20T19:22:50.292955Z",
+      "lastSuccessAt": "2026-12-20T19:22:50.292955Z",
       "status": "ok"
     },
     {
@@ -88,33 +88,74 @@
       "name": "BBC World",
       "url": "https://www.bbc.com/news/world",
       "feedUrl": "https://feeds.bbci.co.uk/news/world/rss.xml",
-      "checkedAt": "2026-12-20T14:53:30.767263Z",
-      "lastSuccessAt": "2026-12-20T14:53:30.767263Z",
+      "checkedAt": "2026-12-20T19:22:50.292955Z",
+      "lastSuccessAt": "2026-12-20T19:22:50.292955Z",
       "status": "ok"
     }
   ],
   "items": [
-    {
-      "id": "c6dcc552771270a9db49480e",
-      "title": "Fresh strikes on Putin's Crimean Bridge halt rail traffic, Ukraine says",
-      "url": "https://www.bbc.co.uk/news/articles/cxnvvyqjeldzo?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-20T14:42:11Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
-      "currencies": [],
-      "topics": [
-        "Geopolitik"
-      ]
-    },
     {
       "id": "399748b67a3cac3af0c2093f",
       "title": "Tens of thousands of Hezbollah supporters stage mass protest in central Beirut",
       "url": "https://www.bbc.co.uk/news/articles/cq3dd9xlz8x9o?at_medium=RSS&at_campaign=rss",
       "sourceId": "bbc-world",
       "source": "BBC World",
-      "publishedAt": "2026-12-20T14:38:23Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "publishedAt": "2026-12-20T17:57:08Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "231f0c25082d262625e2cf6a",
+      "title": "First Lady Melania Trump calls Republican's Epstein allegations 'lies'",
+      "url": "https://www.bbc.co.uk/news/articles/c6wy4y2m19vdo?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-20T17:12:28Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
+      "currencies": [
+        "USD"
+      ],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "89a53e119fa4c38ce9d2d867",
+      "title": "Hezbollah supporters protest in Beirut amid stand-off with Lebanese government",
+      "url": "https://www.bbc.co.uk/news/videos/cqkgg2n19l4ro?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-20T16:23:27Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "c6dcc552771270a9db49480e",
+      "title": "Fresh strikes on Putin's Crimean Bridge halt rail traffic, Ukraine says",
+      "url": "https://www.bbc.co.uk/news/articles/cxnvvyqjeldzo?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-20T15:50:30Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
+      "currencies": [],
+      "topics": [
+        "Geopolitik"
+      ]
+    },
+    {
+      "id": "f4efc6327d3401e270863fa8",
+      "title": "Vance calls out hecklers as he's booed at conservative conference",
+      "url": "https://www.bbc.co.uk/news/articles/c933g3k08dd7o?at_medium=RSS&at_campaign=rss",
+      "sourceId": "bbc-world",
+      "source": "BBC World",
+      "publishedAt": "2026-12-20T15:29:13Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -127,7 +168,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-20T13:11:23Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -140,7 +181,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-20T11:32:25Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -148,12 +189,12 @@
     },
     {
       "id": "b0897459b50d50a26590eb15",
-      "title": "Israeli PM Eisenkot says government 'will not surrender' as protests turn violent",
+      "title": "Israeli PM Eisenkot says government 'will not surrender' after protests turn violent",
       "url": "https://www.bbc.co.uk/news/articles/cqp9d9l7lxr5o?at_medium=RSS&at_campaign=rss",
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-20T11:14:22Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -166,7 +207,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-20T09:37:08Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik",
@@ -180,7 +221,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-20T07:40:58Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -193,7 +234,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-20T06:47:12Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -206,23 +247,10 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-20T05:26:43Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "AUD"
       ],
-      "topics": [
-        "Geopolitik"
-      ]
-    },
-    {
-      "id": "f4efc6327d3401e270863fa8",
-      "title": "Vance calls out hecklers as he's booed at conservative conference",
-      "url": "https://www.bbc.co.uk/news/articles/c933g3k08dd7o?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-20T04:15:07Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
-      "currencies": [],
       "topics": [
         "Geopolitik"
       ]
@@ -234,7 +262,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-20T02:00:53Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -247,7 +275,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-20T01:15:27Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -260,7 +288,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-20T00:49:44Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -273,7 +301,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-20T00:40:33Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -286,7 +314,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-20T00:16:54Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -299,23 +327,8 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-19T23:05:29Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
-      "topics": [
-        "Geopolitik"
-      ]
-    },
-    {
-      "id": "231f0c25082d262625e2cf6a",
-      "title": "First Lady Melania Trump calls Republican's Epstein allegations 'lies'",
-      "url": "https://www.bbc.co.uk/news/articles/c6wy4y2m19vdo?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-19T20:38:17Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
-      "currencies": [
-        "USD"
-      ],
       "topics": [
         "Geopolitik"
       ]
@@ -327,7 +340,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-19T19:12:38Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -340,7 +353,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-19T17:22:40Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -353,7 +366,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-19T09:01:46Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -366,7 +379,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-19T07:20:07Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -379,7 +392,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-19T07:12:39Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -392,7 +405,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-19T06:39:30Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -405,7 +418,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-19T01:58:10Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -418,7 +431,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-19T01:13:58Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -431,7 +444,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-19T00:16:22Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -444,7 +457,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-18T16:25:48Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -457,7 +470,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-18T14:21:37Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Geopolitik"
@@ -470,7 +483,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-18T14:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -485,7 +498,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-18T12:20:42Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -498,7 +511,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-18T10:28:56Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -511,7 +524,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-18T10:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -526,7 +539,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-18T09:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -541,7 +554,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-18T08:12:12Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -557,20 +570,20 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-18T07:48:21Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
       ]
     },
     {
-      "id": "de4cbcd5411358067a6b894c",
+      "id": "4f42d24d681098ab11f272d2",
       "title": "Change in the Guideline for Money Market Operations",
-      "url": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf",
+      "url": "http://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-18T03:40:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -579,13 +592,13 @@
       ]
     },
     {
-      "id": "c156091f848a6f4cdf4cc1b8",
+      "id": "8a27beb02594e153ef0d45a2",
       "title": "Amendment to \"Principal Terms and Conditions of Complementary Deposit Facility\"",
-      "url": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/mpr261218a.pdf",
+      "url": "http://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/mpr261218a.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-18T03:08:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -594,13 +607,13 @@
       ]
     },
     {
-      "id": "a027f83986089eda69ae8cf5",
+      "id": "767e99c6b808b9aa46fc1925",
       "title": "(Reference) Change in the Guideline for Money Market Operations (December 2026 MPM)",
-      "url": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218b.pdf",
+      "url": "http://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218b.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-18T02:53:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -615,7 +628,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-18T02:13:28Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -628,7 +641,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-18T00:42:47Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -643,7 +656,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-18T00:02:50Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -656,7 +669,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-18T00:01:55Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -669,23 +682,10 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T23:22:33Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
-      ]
-    },
-    {
-      "id": "4c217354bc319de9513b8784",
-      "title": "Watch: Why is the US population growing at its lowest rate in history?",
-      "url": "https://www.bbc.co.uk/news/videos/c6zxvv75501po?at_medium=RSS&at_campaign=rss",
-      "sourceId": "bbc-world",
-      "source": "BBC World",
-      "publishedAt": "2026-12-17T22:41:04Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
-      "currencies": [],
-      "topics": [
-        "Geopolitik"
       ]
     },
     {
@@ -695,7 +695,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T20:47:12Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -708,7 +708,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-17T20:30:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -724,7 +724,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T18:35:47Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -737,7 +737,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T17:26:57Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -750,7 +750,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T16:30:26Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -763,7 +763,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-17T16:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -778,7 +778,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-17T16:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -793,7 +793,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T15:34:08Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur",
@@ -807,7 +807,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-17T15:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -822,7 +822,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T14:04:59Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -835,7 +835,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T14:03:48Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -848,7 +848,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-17T14:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -863,7 +863,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T13:43:08Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -879,7 +879,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-17T13:15:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -894,7 +894,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T12:02:26Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -907,7 +907,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-17T12:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -922,7 +922,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-17T12:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -938,7 +938,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-17T12:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -953,7 +953,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-12-17T11:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "NZD"
       ],
@@ -968,7 +968,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T10:07:16Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -981,7 +981,7 @@
       "sourceId": "bbc-world",
       "source": "BBC World",
       "publishedAt": "2026-12-17T07:52:54Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -990,13 +990,13 @@
       ]
     },
     {
-      "id": "f521ebd83eecfd3d8bb5e1a6",
+      "id": "b2c4521097eb6cf493225df4",
       "title": "Developments in Real Exports and Real Imports",
-      "url": "https://www.boj.or.jp/en/research/research_data/reri/index.htm",
+      "url": "http://www.boj.or.jp/en/research/research_data/reri/index.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-17T07:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1011,7 +1011,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T06:22:05Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -1026,7 +1026,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T03:28:01Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -1041,7 +1041,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T00:18:13Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1054,7 +1054,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-17T00:01:02Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -1064,13 +1064,13 @@
       ]
     },
     {
-      "id": "a62a4fb903fbc399b608eee5",
+      "id": "d225891c9c765bce144dee7a",
       "title": "Flow of Funds Accounts (3rd Quarter 2026, Preliminary Figures)",
-      "url": "https://www.boj.or.jp/en/statistics/sj/sj.htm",
+      "url": "http://www.boj.or.jp/en/statistics/sj/sj.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-16T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1085,7 +1085,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-16T21:15:58Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1098,7 +1098,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-16T14:30:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -1113,7 +1113,7 @@
       "sourceId": "snb",
       "source": "Schweizerische Nationalbank",
       "publishedAt": "2026-12-16T14:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "CHF"
       ],
@@ -1128,7 +1128,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-16T10:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -1143,7 +1143,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-16T09:11:30Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -1152,13 +1152,13 @@
       ]
     },
     {
-      "id": "57e45c1de687eea8700836d7",
+      "id": "0e4c0eee55f96abdf46074f3",
       "title": "BOJ Current Account Balances by Sector (Nov.)",
-      "url": "https://www.boj.or.jp/en/statistics/boj/other/cabs/cabs.xlsx",
+      "url": "http://www.boj.or.jp/en/statistics/boj/other/cabs/cabs.xlsx",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-16T08:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1173,20 +1173,20 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-15T00:03:13Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
       ]
     },
     {
-      "id": "8188c74111ad808aa9918e5e",
+      "id": "73935a0eb1c8fd81ef29b543",
       "title": "Tankan (Dec.): Comprehensive Data Set",
-      "url": "https://www.boj.or.jp/en/statistics/tk/tankan12b.htm",
+      "url": "http://www.boj.or.jp/en/statistics/tk/tankan12b.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-14T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1201,7 +1201,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-14T16:40:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -1216,7 +1216,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-14T15:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -1225,13 +1225,13 @@
       ]
     },
     {
-      "id": "f5f1a72b632afc908b6a8c3d",
+      "id": "a84255041994ac869e09aec8",
       "title": "Japanese Government Bonds Held by the Bank of Japan",
-      "url": "https://www.boj.or.jp/en/statistics/boj/other/mei/release/2026/mei261210.xlsx",
+      "url": "http://www.boj.or.jp/en/statistics/boj/other/mei/release/2026/mei261210.xlsx",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-14T08:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1240,13 +1240,13 @@
       ]
     },
     {
-      "id": "52f6b0a586a6d8b50e5d81a1",
+      "id": "7af0e352bfb824bcf7eae061",
       "title": "Bank of Japan Accounts (December 10)",
-      "url": "https://www.boj.or.jp/en/statistics/boj/other/acmai/release/2026/ac261210.htm",
+      "url": "http://www.boj.or.jp/en/statistics/boj/other/acmai/release/2026/ac261210.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-14T01:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1255,13 +1255,13 @@
       ]
     },
     {
-      "id": "30c144a690cae7506259009b",
+      "id": "062d25a67dea60e172c3c637",
       "title": "Tankan (Dec.): Summary and Outline",
-      "url": "https://www.boj.or.jp/en/statistics/tk/tankan12a.htm",
+      "url": "http://www.boj.or.jp/en/statistics/tk/tankan12a.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-13T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1276,7 +1276,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-13T00:03:30Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -1291,7 +1291,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-11T16:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -1306,7 +1306,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-11T10:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -1315,13 +1315,13 @@
       ]
     },
     {
-      "id": "2477eb0b178b800f35f2321c",
+      "id": "4a16b1a87b9be6c6412c15b7",
       "title": "Semiannual Report on Currency and Monetary Control (Summary)",
-      "url": "https://www.boj.or.jp/en/mopo/diet/d_report/hanki26b.htm",
+      "url": "http://www.boj.or.jp/en/mopo/diet/d_report/hanki26b.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-11T05:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1336,7 +1336,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-11T00:02:31Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1349,7 +1349,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-10T16:45:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -1364,7 +1364,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-12-10T11:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "NZD"
       ],
@@ -1379,7 +1379,7 @@
       "sourceId": "snb",
       "source": "Schweizerische Nationalbank",
       "publishedAt": "2026-12-10T08:30:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "CHF"
       ],
@@ -1388,13 +1388,13 @@
       ]
     },
     {
-      "id": "242ffe621b4dab108ae4ea40",
+      "id": "e8188bf8bcb8cabfc4869f38",
       "title": "Basic Figures on Fails (Nov.)",
-      "url": "https://www.boj.or.jp/en/statistics/set/bffail/sjgb2611.pdf",
+      "url": "http://www.boj.or.jp/en/statistics/set/bffail/sjgb2611.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-10T07:30:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1409,7 +1409,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-10T07:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -1424,7 +1424,7 @@
       "sourceId": "rba",
       "source": "Reserve Bank of Australia",
       "publishedAt": "2026-12-10T05:45:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "AUD"
       ],
@@ -1433,13 +1433,13 @@
       ]
     },
     {
-      "id": "eafaff83c4ed1935c2f0eef9",
+      "id": "56e1e8d5aadcf6075a6942b6",
       "title": "(Research Paper) IMES DPS: Estimating the Effects of Bank Lending Attitude on Corporate Credit: A Machine Learning Approach",
-      "url": "https://www.boj.or.jp/en/research/imes/dps/dpse261210b.htm",
+      "url": "http://www.boj.or.jp/en/research/imes/dps/dpse261210b.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-10T02:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1448,13 +1448,13 @@
       ]
     },
     {
-      "id": "0c22173455b11e2c1fdc7c31",
+      "id": "92030b68894c5693d41b6a60",
       "title": "(Research Paper) IMES DPS: Nonlinearities in Passive Demand Shocks: An Explainable AI Approach to the Bank of Japan's ETF Purchases",
-      "url": "https://www.boj.or.jp/en/research/imes/dps/dpse261210a.htm",
+      "url": "http://www.boj.or.jp/en/research/imes/dps/dpse261210a.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-10T02:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1469,20 +1469,20 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-10T00:00:10Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
       ]
     },
     {
-      "id": "a21893987ce63f5f12705979",
+      "id": "45847b98606af0ec31b37ef1",
       "title": "Corporate Goods Price Index (Nov.)",
-      "url": "https://www.boj.or.jp/en/statistics/pi/cgpi_release/cgpi2611.pdf",
+      "url": "http://www.boj.or.jp/en/statistics/pi/cgpi_release/cgpi2611.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-09T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1497,7 +1497,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-09T19:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -1512,7 +1512,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-09T19:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -1528,7 +1528,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-09T17:30:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -1543,7 +1543,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-09T15:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -1558,7 +1558,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-12-09T11:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "NZD"
       ],
@@ -1567,13 +1567,13 @@
       ]
     },
     {
-      "id": "c9b24ebfda9a008e2017eca6",
+      "id": "d181fd9fdfa9464b50902ce9",
       "title": "Trends in the Money Market in Japan",
-      "url": "https://www.boj.or.jp/en/paym/market/market2612.htm",
+      "url": "http://www.boj.or.jp/en/paym/market/market2612.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-09T04:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1588,20 +1588,20 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-09T00:00:08Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
       ]
     },
     {
-      "id": "b58a609d7b23d47bed250d19",
+      "id": "49dc53f4c6d872f9103dee9b",
       "title": "Money Stock (Nov.)",
-      "url": "https://www.boj.or.jp/en/statistics/money/ms/ms2611.pdf",
+      "url": "http://www.boj.or.jp/en/statistics/money/ms/ms2611.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-08T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1616,7 +1616,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-12-08T11:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "NZD"
       ],
@@ -1631,7 +1631,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-08T07:30:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -1640,13 +1640,13 @@
       ]
     },
     {
-      "id": "ac6782fffb5a32f817232b46",
+      "id": "81d71a087807f18ffd3c7c0d",
       "title": "Warning against Scams Using the Bank of Japan's Name",
-      "url": "https://www.boj.or.jp/en/about/organization/notice/index.htm",
+      "url": "http://www.boj.or.jp/en/about/organization/notice/index.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-08T01:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1655,13 +1655,13 @@
       ]
     },
     {
-      "id": "2570f7786494d4b9f938418a",
+      "id": "164c1e584e890ac1e9b5be6b",
       "title": "Principal Figures of Financial Institutions (Nov.)",
-      "url": "https://www.boj.or.jp/en/statistics/dl/depo/kashi/kasi2611.pdf",
+      "url": "http://www.boj.or.jp/en/statistics/dl/depo/kashi/kasi2611.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-07T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1676,7 +1676,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-07T08:30:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -1685,13 +1685,13 @@
       ]
     },
     {
-      "id": "d32a861dfe53cadc3f143b0b",
+      "id": "b5fbec55e5ddb8801db38ba9",
       "title": "Amounts Outstanding in the Call Money Market (Nov.)",
-      "url": "https://www.boj.or.jp/en/statistics/market/short/call/call.xlsx",
+      "url": "http://www.boj.or.jp/en/statistics/market/short/call/call.xlsx",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-07T06:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1700,13 +1700,13 @@
       ]
     },
     {
-      "id": "1a1dd3ab1595cef5005b86fd",
+      "id": "10c09108372addee3c6e8610",
       "title": "Consumption Activity Index",
-      "url": "https://www.boj.or.jp/en/research/research_data/cai/index.htm",
+      "url": "http://www.boj.or.jp/en/research/research_data/cai/index.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-07T05:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1715,13 +1715,13 @@
       ]
     },
     {
-      "id": "7461935c8b50c761b55db953",
+      "id": "4d52355a9981da76ad52ef94",
       "title": "Monetary Base and the Bank of Japan's Transactions (Nov.)",
-      "url": "https://www.boj.or.jp/en/statistics/boj/other/mbt/mbt2611.pdf",
+      "url": "http://www.boj.or.jp/en/statistics/boj/other/mbt/mbt2611.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-06T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1730,13 +1730,13 @@
       ]
     },
     {
-      "id": "0ea01dbbfa4359afb4884474",
+      "id": "9e041f3e5fdfe497ae7f8850",
       "title": "Bank of Japan's Transactions with the Government (Nov.)",
-      "url": "https://www.boj.or.jp/en/statistics/boj/other/tseifu/release/2026/seifu2611.pdf",
+      "url": "http://www.boj.or.jp/en/statistics/boj/other/tseifu/release/2026/seifu2611.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-06T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1745,13 +1745,13 @@
       ]
     },
     {
-      "id": "fcc1f4b1ffa82f37880feb78",
+      "id": "2036b35b7575976a4d0f90be",
       "title": "Market Operations by the Bank of Japan (Nov.)",
-      "url": "https://www.boj.or.jp/en/statistics/boj/fm/ope/m_release/2026/ope2611.xlsx",
+      "url": "http://www.boj.or.jp/en/statistics/boj/fm/ope/m_release/2026/ope2611.xlsx",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-06T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1766,7 +1766,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-04T21:30:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -1781,7 +1781,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-04T13:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -1797,7 +1797,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-04T12:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -1812,7 +1812,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-04T08:15:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -1821,13 +1821,13 @@
       ]
     },
     {
-      "id": "3e41f57f1b46e7d52ed36477",
+      "id": "4c371e702d683bac2e4f8b26",
       "title": "(Research Paper) Households' Inflation Expectations Formation: the Role of Perceived Inflation and Inflation Experience",
-      "url": "https://www.boj.or.jp/en/research/wps_rev/wps_2026/wp26e15.htm",
+      "url": "http://www.boj.or.jp/en/research/wps_rev/wps_2026/wp26e15.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-04T07:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1843,7 +1843,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-04T00:14:54Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -1856,20 +1856,20 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-03T00:08:05Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
       ]
     },
     {
-      "id": "841d710731b7dc0a1a1c443c",
+      "id": "e51add0a0afc0be2acc0486b",
       "title": "Sources of Changes in Current Account Balances (Projections for Dec.)",
-      "url": "https://www.boj.or.jp/en/statistics/boj/fm/juqp/juqp2612.xlsx",
+      "url": "http://www.boj.or.jp/en/statistics/boj/fm/juqp/juqp2612.xlsx",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-02T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1884,7 +1884,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-02T17:30:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -1899,7 +1899,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-02T16:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -1914,7 +1914,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-02T15:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -1929,7 +1929,7 @@
       "sourceId": "ecb",
       "source": "EZB",
       "publishedAt": "2026-12-02T09:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "EUR"
       ],
@@ -1938,13 +1938,13 @@
       ]
     },
     {
-      "id": "6bf9f91e55e08a480dfc1d5a",
+      "id": "3d8eb6e2050c36561755f563",
       "title": "Japanese Government Bonds Held by the Bank of Japan",
-      "url": "https://www.boj.or.jp/en/statistics/boj/other/mei/release/2026/mei261130.xlsx",
+      "url": "http://www.boj.or.jp/en/statistics/boj/other/mei/release/2026/mei261130.xlsx",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-02T08:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1953,13 +1953,13 @@
       ]
     },
     {
-      "id": "0699ebeef40aa9e43619079c",
+      "id": "d942d019780c98007ab03bf0",
       "title": "Collateral Accepted by the Bank of Japan (End of Nov.)",
-      "url": "https://www.boj.or.jp/en/statistics/boj/other/col/col2611.xlsx",
+      "url": "http://www.boj.or.jp/en/statistics/boj/other/col/col2611.xlsx",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-02T08:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1968,13 +1968,13 @@
       ]
     },
     {
-      "id": "7ca1ec13689a0ceda1fe39b8",
+      "id": "d578854a43612f0ad3be1ebf",
       "title": "Bank of Japan Accounts (November 30)",
-      "url": "https://www.boj.or.jp/en/statistics/boj/other/acmai/release/2026/ac261130.htm",
+      "url": "http://www.boj.or.jp/en/statistics/boj/other/acmai/release/2026/ac261130.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-02T01:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -1989,20 +1989,20 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-12-02T00:49:42Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
       ]
     },
     {
-      "id": "40e46f90ffca6fa6573091ad",
+      "id": "990903e3fa8dbce3d31025a7",
       "title": "Average Contract Interest Rates on Loans and Discounts (Oct.)",
-      "url": "https://www.boj.or.jp/en/statistics/dl/loan/yaku/yaku2610.pdf",
+      "url": "http://www.boj.or.jp/en/statistics/dl/loan/yaku/yaku2610.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-01T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2011,13 +2011,13 @@
       ]
     },
     {
-      "id": "102ab7832e0cccde0ff928ef",
+      "id": "25444aed65afb00faf95f544",
       "title": "Monetary Base (Nov.)",
-      "url": "https://www.boj.or.jp/en/statistics/boj/other/mb/mb.htm",
+      "url": "http://www.boj.or.jp/en/statistics/boj/other/mb/mb.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-01T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2032,7 +2032,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-12-01T21:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -2047,7 +2047,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-12-01T13:17:16Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -2056,13 +2056,13 @@
       ]
     },
     {
-      "id": "339d6b66d265861e90648650",
+      "id": "a1501676a3fa464a89c1ad05",
       "title": "Bond Market Survey (November 2026)",
-      "url": "https://www.boj.or.jp/en/paym/bond/bond_list/bond2611.pdf",
+      "url": "http://www.boj.or.jp/en/paym/bond/bond_list/bond2611.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-01T07:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2071,13 +2071,13 @@
       ]
     },
     {
-      "id": "052f4ed3163bdd6ce60648fe",
+      "id": "03c1071add085385dd6951c8",
       "title": "Renewal of Bilateral Swap Arrangement between Japan and Korea",
-      "url": "https://www.boj.or.jp/en/intl_finance/cooperate/coop261201a.pdf",
+      "url": "http://www.boj.or.jp/en/intl_finance/cooperate/coop261201a.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-01T05:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2086,13 +2086,13 @@
       ]
     },
     {
-      "id": "54307e455d8fefd377662633",
+      "id": "ab0cea67606cba49542dc62e",
       "title": "Sources of Changes in Current Account Balances and Market Operations (Nov.)",
-      "url": "https://www.boj.or.jp/en/statistics/boj/fm/juqf/juqf11.xlsx",
+      "url": "http://www.boj.or.jp/en/statistics/boj/fm/juqf/juqf11.xlsx",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-12-01T04:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2107,7 +2107,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-30T09:30:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -2116,13 +2116,13 @@
       ]
     },
     {
-      "id": "74a49d927ee0817eeaa3d457",
+      "id": "9dfb56fc15f84da57a24adb8",
       "title": "Quarterly Schedule of Outright Purchases of Japanese Government Bonds (Competitive Auction Method) (October-December 2026)(Schedule Updates)",
-      "url": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/mpr261130a.pdf",
+      "url": "http://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/mpr261130a.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-11-30T08:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2131,13 +2131,13 @@
       ]
     },
     {
-      "id": "423b445d9ad8edd9d29a1288",
+      "id": "4512bb266edf6df4b2abe810",
       "title": "Payment and Settlement Statistics (Oct.)",
-      "url": "https://www.boj.or.jp/en/statistics/set/kess/release/2026/kess2610.pdf",
+      "url": "http://www.boj.or.jp/en/statistics/set/kess/release/2026/kess2610.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-11-30T02:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2152,20 +2152,20 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-11-30T00:20:52Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
       ]
     },
     {
-      "id": "d1527dd8aaf43ed2ebf3e620",
+      "id": "a643ebeb3be7508dacee10df",
       "title": "(BOJ Review) Developments in JGB Market-Making Business by Securities Companies",
-      "url": "https://www.boj.or.jp/en/research/wps_rev/rev_2026/rev26e14.htm",
+      "url": "http://www.boj.or.jp/en/research/wps_rev/rev_2026/rev26e14.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-11-27T05:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2180,7 +2180,7 @@
       "sourceId": "bbc-business",
       "source": "BBC Business",
       "publishedAt": "2026-11-27T00:02:19Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [],
       "topics": [
         "Konjunktur"
@@ -2193,7 +2193,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-26T15:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -2208,7 +2208,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-26T12:49:47Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -2223,7 +2223,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-26T10:30:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -2238,7 +2238,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-11-25T20:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -2253,7 +2253,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-11-25T20:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -2268,7 +2268,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-25T10:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -2278,13 +2278,13 @@
       ]
     },
     {
-      "id": "e971c603ea0d406e2fb8b8fb",
+      "id": "a98539e3060e2c2185ace739",
       "title": "Japanese Government Bonds Held by the Bank of Japan",
-      "url": "https://www.boj.or.jp/en/statistics/boj/other/mei/release/2026/mei261120.xlsx",
+      "url": "http://www.boj.or.jp/en/statistics/boj/other/mei/release/2026/mei261120.xlsx",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-11-25T08:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2293,13 +2293,13 @@
       ]
     },
     {
-      "id": "de75f7dc279048ff7e6c2e4c",
+      "id": "7a261c710d8be6fb163dd3c4",
       "title": "Indicators for Core CPI",
-      "url": "https://www.boj.or.jp/en/research/research_data/cpi/index.htm",
+      "url": "http://www.boj.or.jp/en/research/research_data/cpi/index.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-11-25T05:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2308,13 +2308,13 @@
       ]
     },
     {
-      "id": "05f740209775caf88887e311",
+      "id": "55244c03ffc5275fdce503f4",
       "title": "Bank of Japan Accounts (November 20)",
-      "url": "https://www.boj.or.jp/en/statistics/boj/other/acmai/release/2026/ac261120.htm",
+      "url": "http://www.boj.or.jp/en/statistics/boj/other/acmai/release/2026/ac261120.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-11-25T01:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2323,13 +2323,13 @@
       ]
     },
     {
-      "id": "8bc88294b1437bfad76cdd04",
+      "id": "6c95bf2958837643c03246e4",
       "title": "Average Contract Interest Rates on Loans and Discounts (Sept.)",
-      "url": "https://www.boj.or.jp/en/statistics/dl/loan/yaku/yaku2609.pdf",
+      "url": "http://www.boj.or.jp/en/statistics/dl/loan/yaku/yaku2609.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-11-24T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2338,13 +2338,13 @@
       ]
     },
     {
-      "id": "3b6211c9d672b78d97348f2e",
+      "id": "a58e43ea80cc193f8c7ee617",
       "title": "Services Producer Price Index (Oct.)",
-      "url": "https://www.boj.or.jp/en/statistics/pi/cspi_release/sppi2610.pdf",
+      "url": "http://www.boj.or.jp/en/statistics/pi/cspi_release/sppi2610.pdf",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-11-24T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2359,7 +2359,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-11-24T19:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
@@ -2374,7 +2374,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-24T16:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -2389,7 +2389,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-11-24T11:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "NZD"
       ],
@@ -2398,13 +2398,13 @@
       ]
     },
     {
-      "id": "14230af3f09363516f23e245",
+      "id": "2c928be7e07b451662cb4a5c",
       "title": "Statistics on Securities Financing Transactions in Japan",
-      "url": "https://www.boj.or.jp/en/statistics/bis/repo/index.htm",
+      "url": "http://www.boj.or.jp/en/statistics/bis/repo/index.htm",
       "sourceId": "boj",
       "source": "Bank of Japan",
       "publishedAt": "2026-11-23T23:50:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "JPY"
       ],
@@ -2419,7 +2419,7 @@
       "sourceId": "rbnz",
       "source": "Reserve Bank of New Zealand",
       "publishedAt": "2026-11-23T11:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "NZD"
       ],
@@ -2435,7 +2435,7 @@
       "sourceId": "boe",
       "source": "Bank of England",
       "publishedAt": "2026-11-23T10:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "GBP"
       ],
@@ -2450,22 +2450,7 @@
       "sourceId": "fed",
       "source": "Federal Reserve",
       "publishedAt": "2026-11-20T21:15:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
-      "currencies": [
-        "USD"
-      ],
-      "topics": [
-        "Zentralbanken"
-      ]
-    },
-    {
-      "id": "4b9813abbbbcba462a28480f",
-      "title": "Federal Reserve Board releases results from survey of senior financial officers at banks about their strategies and practices for managing reserve balances",
-      "url": "https://www.federalreserve.gov/newsevents/pressreleases/other20261120a.htm",
-      "sourceId": "fed",
-      "source": "Federal Reserve",
-      "publishedAt": "2026-11-20T15:00:00Z",
-      "fetchedAt": "2026-12-20T14:53:30.767263Z",
+      "fetchedAt": "2026-12-20T19:22:50.292955Z",
       "currencies": [
         "USD"
       ],
